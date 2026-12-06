@@ -1,19 +1,19 @@
 kind: project
 schema_version: 2
-# 필수 초기 설정. 이름과 자료 루트는 이 프로젝트 안의 값으로 채운다.
+# Mandatory initial configuration. Fill the name and material roots with this project's values.
 project_id: null
 artifact_roots: []
 task_root: .harness/tasks
-# baseline gate는 제거할 수 없으며 필요한 추가 tag만 둔다.
+# The baseline gate cannot be removed; only add required tags.
 extra_human_gate_tags: []
-# 예: 역할 ID 아래 base/allow/deny. allow는 base의 부분집합, deny는 누적된다.
+# Example: base/allow/deny under a role ID. allow is a subset of base; deny accumulates.
 role_specializations: {}
-# 설정은 기능의 보증이 아니다. 지속 경계만 적고 Task별 위임은 Packet scope.authorization에 둔다.
+# Configuration is not a guarantee of capability. Write only persistent boundaries; per-task delegations go in Packet scope.authorization.
 runtime:
   name: null
   access_boundary: null
   judgment_boundary: null
-# 경로 → artifact class 선언. 권장 구조: docs = current documentation, .harness = Task·evidence·provenance.
+# path → artifact class declarations. Recommended structure: docs = current documentation, .harness = Task·evidence·provenance.
 layout:
   canonical: []
   operational: []
@@ -24,6 +24,6 @@ layout:
   raw_patterns: ['.log', '.png', '.jpg', '.jpeg', '.webm', '.mp4', '.trace', '.har', '.zip']
   relocation_ledger: .harness/relocations.yaml
   delivery_ledger: .harness/deliveries.jsonl
-# project health 선택 설정. indexes의 current_sections가 가리키는 Task가 CLOSED면 경고한다.
+# Optional project health configuration. Warns when the Task pointed to by an index's current_sections is CLOSED.
 health:
   indexes: []

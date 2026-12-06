@@ -1,9 +1,9 @@
-"""relocation ledger 검사와 옛 locator 해석(core.yaml artifact_lifecycle.relocation).
+"""Relocation ledger validation and old locator resolution (core.yaml artifact_lifecycle.relocation).
 
-identity는 Git object 식별자와 같은 방식으로 계산한다.
-- 파일: git-blob = sha1("blob <len>\\0" + bytes)
-- 디렉터리: git-tree = 추적 + 미무시 파일로 만든 Git tree 해시(작업 트리) 또는 `git rev-parse <rev>:<path>`
-도구는 ledger·파일을 수정하지 않는다.
+identity is computed the same way as Git object identifiers.
+- File: git-blob = sha1("blob <len>\\0" + bytes)
+- Directory: git-tree = a Git tree hash built from tracked + unignored files (working tree), or `git rev-parse <rev>:<path>`
+The tool does not modify the ledger or files.
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def blob_id(data: bytes) -> str:
 
 
 def _tree_from_entries(entries: dict[str, tuple[str, str]]) -> str:
-    """entries: 상대경로 → (mode, sha). 중첩 tree를 만든 뒤 루트 tree 해시를 낸다."""
+    """entries: relative path → (mode, sha). Builds nested trees and returns the root tree hash."""
     children: dict[str, dict] = {}
     for rel, value in entries.items():
         node = children
@@ -41,7 +41,7 @@ def _tree_from_entries(entries: dict[str, tuple[str, str]]) -> str:
             else:
                 mode, sha = value
                 items.append((name, mode, sha, name))
-        # Git은 디렉터리 이름 뒤에 '/'를 붙인 것처럼 정렬한다.
+        # Git sorts as if directory names had a '/' appended.
         items.sort(key=lambda item: item[3].encode())
         body = b"".join(f"{mode} {name}".encode() + b"\0" + bytes.fromhex(sha) for name, mode, sha, _ in items)
         return hashlib.sha1(b"tree %d\0" % len(body) + body).hexdigest()
@@ -115,7 +115,7 @@ class LedgerReport:
 
 
 def load_ledger(project: Project, ledger_path: str, contract: dict | None = None) -> LedgerReport:
-    """ledger를 읽고 계약 schema(relocation_ledger)로 검사한다. 잘못된 항목을 조용히 버리지 않는다(R5)."""
+    """Reads the ledger and validates it against the contract schema (relocation_ledger). Does not silently drop invalid entries (R5)."""
     report = LedgerReport(False, ledger_path)
     doc = project.load(ledger_path)
     if doc.text is None:
@@ -133,14 +133,14 @@ def load_ledger(project: Project, ledger_path: str, contract: dict | None = None
         for error in errors:
             report.add("error", "relocation_ledger_schema", f"{ledger_path}{error.path}", error.message)
         if errors:
-            return report  # schema 실패 뒤의 해석은 하지 않는다
+            return report  # no interpretation after a schema failure
     entries = doc.data.get("entries")
     if not isinstance(entries, list):
-        report.add("error", "relocation_ledger_schema", f"{ledger_path}/entries", "entries가 목록이 아니다")
+        report.add("error", "relocation_ledger_schema", f"{ledger_path}/entries", "entries is not a list")
         return report
     for index, entry in enumerate(entries):
         if not isinstance(entry, dict):
-            report.add("error", "relocation_ledger_schema", f"{ledger_path}/entries/{index}", "항목이 mapping이 아니다")
+            report.add("error", "relocation_ledger_schema", f"{ledger_path}/entries/{index}", "entry is not a mapping")
     if any(f["severity"] == "error" for f in report.findings):
         return report
     report.entries = entries
@@ -148,7 +148,7 @@ def load_ledger(project: Project, ledger_path: str, contract: dict | None = None
 
 
 def _moves_under(report: LedgerReport, path: str) -> list[dict]:
-    """path 아래(path 자신 제외)를 from으로 하는 항목: 이동된 디렉터리의 일부를 다시 옮긴 경우."""
+    """Entries whose from is under path (excluding path itself): part of a moved directory moved again."""
     path = norm_path(path)
     return [e for e in report.entries if norm_path(str(e.get("from") or "")).startswith(path + "/")]
 
@@ -160,34 +160,34 @@ def validate(project: Project, report: LedgerReport, check_identity: bool = True
         eid = str(entry.get("id"))
         where = f"{report.path}#{eid}"
         if eid in seen_ids:
-            report.add("error", "relocation_duplicate_id", where, "ledger id 중복")
+            report.add("error", "relocation_duplicate_id", where, "duplicate ledger id")
         seen_ids.add(eid)
         src = norm_path(str(entry.get("from") or ""))
         if not src:
-            report.add("error", "relocation_from_missing", where, "from이 없다")
+            report.add("error", "relocation_from_missing", where, "missing from")
             continue
         if src in seen_from:
-            report.add("error", "relocation_duplicate_from", where, f"같은 from이 {seen_from[src]}에도 있다")
+            report.add("error", "relocation_duplicate_from", where, f"the same from also appears in {seen_from[src]}")
         seen_from[src] = eid
         kind, target = entry.get("kind"), entry.get("to")
         if kind == "move":
             if not isinstance(target, str) or not target:
-                report.add("error", "relocation_target_missing", where, "move인데 to가 없다")
+                report.add("error", "relocation_target_missing", where, "move without a to")
                 continue
             if norm_path(target) == src:
-                report.add("error", "relocation_cycle", where, "from과 to가 같다")
+                report.add("error", "relocation_cycle", where, "from and to are the same")
             elif covers(src, norm_path(target)):
-                # 7차 검토 R7-03: 자기 하위로의 이동은 경로가 끝없이 확장되는 cycle이다
-                report.add("error", "relocation_target_inside_source", where, f"to {target}가 from {src}의 하위다")
+                # 7th review R7-03: a move into its own subtree is a cycle whose path extends without end
+                report.add("error", "relocation_target_inside_source", where, f"to {target} is below from {src}")
         elif kind == "retire":
             if target is not None:
-                report.add("error", "relocation_retire_with_target", where, "retire는 to가 null이어야 한다")
+                report.add("error", "relocation_retire_with_target", where, "retire must have a null to")
             if not entry.get("retrievable_at"):
-                report.add("error", "relocation_retire_unretrievable", where, "retire에는 회수 위치(retrievable_at)가 필요하다")
+                report.add("error", "relocation_retire_unretrievable", where, "retire requires a retrieval location (retrievable_at)")
         else:
             report.add("error", "relocation_kind", where, f"kind {kind!r}")
     by_from = {norm_path(str(e.get("from") or "")): e for e in report.entries}
-    # chain·cycle·target·identity. 각 move의 bytes는 chain 끝까지 같아야 한다(R1).
+    # chain, cycle, target, identity. Each move's bytes must stay the same to the end of the chain (R1).
     for entry in report.entries:
         if entry.get("kind") != "move" or not isinstance(entry.get("to"), str):
             continue
@@ -195,56 +195,56 @@ def validate(project: Project, report: LedgerReport, check_identity: bool = True
         where = f"{report.path}#{eid}"
         final, steps, problem = resolve(report, str(entry.get("from")))
         if problem:
-            report.add("error", problem, where, f"chain 해석 실패({steps}단)")
+            report.add("error", problem, where, f"chain resolution failed ({steps} steps)")
             continue
         target = norm_path(str(entry["to"]))
         follower = by_from.get(target)
         if follower is not None and follower.get("identity") != entry.get("identity"):
             report.add("error", "relocation_chain_identity_break", where,
-                       f"다음 항목 {follower.get('id')}의 identity {follower.get('identity')}가 이 이동의 identity "
-                       f"{entry.get('identity')}와 다르다(중간 내용 교체)")
+                       f"the identity {follower.get('identity')} of the following entry {follower.get('id')} differs from this move's "
+                       f"identity {entry.get('identity')} (mid-chain content replacement)")
             continue
         if not check_identity:
             continue
         if any(True for _ in _moves_under(report, target)):
             report.add("unevaluated", "relocation_identity_unverifiable", where,
-                       f"{target}의 일부가 다시 옮겨져 디렉터리 identity를 대조할 수 없다(직접 증명 필요)")
+                       f"part of {target} was moved again, so the directory identity cannot be compared (direct proof needed)")
             continue
         end, _, end_problem = resolve(report, target)
         if end_problem:
-            report.add("error", end_problem, where, "to 이후 chain 해석 실패")
+            report.add("error", end_problem, where, "chain resolution failed after to")
             continue
         if end is None:
-            continue  # 이후 retire. retire 항목의 identity가 같은지는 follower 비교로 확인했다
+            continue  # retire follows. That the retire entry has the same identity was checked by follower comparison
         current = identity_of(project, end)
         if current is None:
-            report.add("error", "relocation_target_missing", where, f"최종 위치 {end}가 없다")
+            report.add("error", "relocation_target_missing", where, f"final location {end} does not exist")
         elif current != entry.get("identity"):
             report.add("error", "relocation_identity_mismatch", where,
-                       f"최종 위치 {end}의 identity {current}가 기록 {entry.get('identity')}와 다르다(내용 변경은 relocation이 아니다)")
+                       f"identity {current} of final location {end} differs from the recorded {entry.get('identity')} (a content change is not a relocation)")
 
 
 def check_against_baseline(project: Project, report: LedgerReport, base: Project, label: str) -> set[str]:
-    """변경 전 판본(base)과 대조한다(2차 검토 R2-02). 반환: baseline에서 검증할 수 없었던 새 항목 id.
+    """Compares against the pre-change version (base) (2nd review R2-02). Returns: ids of new entries that could not be verified against the baseline.
 
-    - append-only: base ledger의 각 항목은 현재 ledger에 같은 id·같은 내용으로 남아 있어야 한다.
-    - 새 항목의 identity는 base 판본에서 from 경로의 실제 identity와 같아야 한다(이동 전 bytes).
+    - append-only: each entry of the base ledger must remain in the current ledger with the same id and the same content.
+    - A new entry's identity must equal the actual identity of the from path in the base version (the pre-move bytes).
     """
     from .lifecycle import load_layout
     base_path = load_layout(base)["relocation_ledger"]
     base_report = load_ledger(base, base_path)
     if base_report.present and not report.present:
         report.add("error", "relocation_ledger_deleted", base_path,
-                   f"{label}에 있던 ledger가 없다. 채택된 ledger는 지우거나 옮기지 않는다(append-only)")
+                   f"the ledger present in {label} is gone. An adopted ledger is not deleted or moved (append-only)")
     if base_report.present and base_path != report.path:
         report.add("error", "relocation_ledger_moved", report.path,
-                   f"{label}의 ledger 위치 {base_path}가 바뀌었다. 기존 ledger를 옮기지 않는다")
+                   f"the ledger location {base_path} of {label} changed. Existing ledgers are not moved")
     current = {str(e.get("id")): e for e in report.entries}
     for entry in base_report.entries:
         eid = str(entry.get("id"))
         if current.get(eid) != entry:
             report.add("error", "relocation_ledger_rewritten", f"{report.path}#{eid}",
-                       f"{label}의 ledger 항목이 바뀌거나 사라졌다. ledger는 append-only다")
+                       f"a ledger entry of {label} was changed or disappeared. The ledger is append-only")
     known = {str(e.get("id")) for e in base_report.entries}
     unverifiable: set[str] = set()
     for entry in report.entries:
@@ -255,15 +255,15 @@ def check_against_baseline(project: Project, report: LedgerReport, base: Project
         if before is None:
             unverifiable.add(eid)
             report.add("unevaluated", "relocation_source_unverifiable", f"{report.path}#{eid}",
-                       f"{label}에 from이 없어 이동 전 identity를 대조하지 못했다")
+                       f"the from path is absent in {label}, so the pre-move identity could not be compared")
         elif before != entry.get("identity"):
             report.add("error", "relocation_source_identity_mismatch", f"{report.path}#{eid}",
-                       f"{label}의 from identity {before}가 기록 {entry.get('identity')}와 다르다(이동 전 bytes가 아니다)")
+                       f"the from identity {before} of {label} differs from the recorded {entry.get('identity')} (not the pre-move bytes)")
     return unverifiable
 
 
 def baseline_check(project: Project, report: LedgerReport, since: str | None = None) -> None:
-    """working tree 프로젝트면 HEAD(와 since)의 ledger·from bytes와 대조한다. health·relocations·evidence가 공유한다."""
+    """For a working tree project, compares against the ledger and from bytes of HEAD (and since). Shared by health, relocations, and evidence."""
     if not isinstance(project.source, FsSource):
         return
     root = project.source.root
@@ -277,22 +277,22 @@ def baseline_check(project: Project, report: LedgerReport, since: str | None = N
         check_against_baseline(project, report, base, rev)
         checked += 1
     if not checked:
-        # 5차 검토 R5-02: 변경 전 판본이 하나도 없으면 이동 전 identity를 증명할 수 없다. 정상 이동으로 반환하지 않는다.
+        # 5th review R5-02: with no pre-change version at all, the pre-move identity cannot be proven. Not returned as a normal move.
         for entry in report.entries:
             if entry.get("kind") in ("move", "retire"):
                 report.add("unevaluated", "relocation_baseline_unavailable", f"{report.path}#{entry.get('id')}",
-                           "변경 전 Git 판본이 없어 이동 전 identity를 대조하지 못했다")
+                           "no pre-change Git version exists, so the pre-move identity could not be compared")
 
 
 def valid_moves(report: LedgerReport) -> list[tuple[str, str]]:
-    """결함이 없는 move 항목의 (from, to). 봉인 예외는 이 정확한 쌍에만 적용한다."""
+    """(from, to) of move entries without defects. Sealed exceptions apply only to these exact pairs."""
     bad = {f["where"].split("#", 1)[-1] for f in report.findings if f["severity"] in ("error", "unevaluated")}
     return [(norm_path(str(e.get("from"))), norm_path(str(e.get("to"))))
             for e in report.entries if e.get("kind") == "move" and isinstance(e.get("to"), str) and str(e.get("id")) not in bad]
 
 
 def paired(moves: list[tuple[str, str]], old: str, new: str | None) -> bool:
-    """old → new가 어떤 유효 move의 정확한 대응인가(new None이면 old가 유효 move의 원위치인가)."""
+    """Is old → new an exact correspondence of some valid move (if new is None, was old the original location of a valid move)?"""
     for src, dst in moves:
         if covers(src, old):
             target = dst + old[len(src):]
@@ -302,7 +302,7 @@ def paired(moves: list[tuple[str, str]], old: str, new: str | None) -> bool:
 
 
 def resolve_trace(report: LedgerReport, path: str) -> tuple[str | None, list[str], str | None]:
-    """resolve와 같지만 실제로 사용한 ledger 항목 id 목록을 함께 낸다(4차 검토 R4-03)."""
+    """Same as resolve but also returns the list of ledger entry ids actually used (4th review R4-03)."""
     current = norm_path(path)
     visited, used = {current}, []
     for _ in range(MAX_CHAIN):
@@ -332,7 +332,7 @@ def invalid_ids(report: LedgerReport) -> set[str]:
 
 
 def resolve(report: LedgerReport, path: str) -> tuple[str | None, int, str | None]:
-    """옛 경로를 ledger로 해석한다. (최종 경로 또는 None(retire), 단계 수, 문제 코드)."""
+    """Resolves an old path through the ledger. (final path or None (retire), number of steps, problem code)."""
     current = norm_path(path)
     visited = {current}
     for step in range(1, MAX_CHAIN + 1):

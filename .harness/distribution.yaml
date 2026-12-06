@@ -1,12 +1,15 @@
-# 복사본 비교용 식별자이며 외부 조회 지시가 아니다.
+# Identifiers for copy comparison; not an instruction to query externally.
+# content_id = sha256 over the files below, each as "<path>:<sha256>\n", sorted by path.
+# Formula recorded 2026-12-05; it does not reproduce ids published before that
+# (e.g. the shipped candidate.5 id 7a3d4d4f…), which came from separate release tooling.
 version: 1.0.0-candidate.5
 distribution_id: universal-harness-v1
-content_id: sha256:7a3d4d4f69a346ef9fa4c44973276a7625e52b94e9e56dde742dba5e4b5e00ca
+content_id: sha256:59d6badcd471824a094b51e20d33704ad833dcb0e3d285346b41883fc80116d0
 files:
-  .harness/adapters/claude-code.md: 6009dfeb33fe938069b26f0e7c096d592ad79215e26643bad5dc61b99fa94f3d
-  .harness/adapters/codex.md: cb861bd200c14d23d0a0e7195663d4bb4548824c52f9c61eb9ee3ef220678f04
-  .harness/core.yaml: 8f25e00b0801c0e504db756b040902d41ba87ab5140a8a041b3a0599c0e1bf47
-  .harness/project.yaml: f0ffd31e904974bd01331600949a49d56ef8d2d0a300c90523880e25a038cc74
-  .harness/task.example.yaml: f74cfde8ff9a986ba05b0aaa00fea58b7883b1c01c29567c9ba327f7425afef7
-  AGENTS.md: d62278dc6101573a2cacd3b4d6385fd4ec495912cf1f09b963cd0892116fb573
-  CLAUDE.md: e36faf3f8c1abe19feafffb1ce4d165540ab1297a670e097ee5d88a523c063f5
+  .harness/adapters/claude-code.md: 4302967d0eb32355eedd43e0b6cfba096d387ef555c8ab6fdf719a7ebfb3164c
+  .harness/adapters/codex.md: ff21b46a0b48a094d6c5ffca1798a6350cf87665f16385b2371e796784e9ce53
+  .harness/core.yaml: c307bb7ff97f2cc03b0bfadd6f482cdbe434d208ab6310803b49e85c1a179729
+  .harness/project.yaml: 7f0ed874d5dbac9c9673557b8dcfb29466d25f2bcfd58d85637b0b1ae4a0136c
+  .harness/task.example.yaml: 3b38069a093dede2539fa254fa0fbc29cd7ad87e0bc052f6b806d9403e7bf449
+  AGENTS.md: bcb5a23e897e52bd899ac3c083479371461b24e9d84ffdb2da2e2879e225c372
+  CLAUDE.md: 2ace0fbb7d4c433586de7c59af1ceb91775dda776dbd1c7cb1628409e1215628

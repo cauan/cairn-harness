@@ -1,18 +1,18 @@
 kind: task
 schema_version: 3
 id: task-example
-objective: 현재 사용자 요청의 목적을 입력한다.
-# 복사 후 distribution.yaml의 content_id를 채운다. 예시를 직접 실행하지 않는다.
+objective: Enter the purpose of the current user request.
+# After copying, fill in distribution.yaml's content_id. Do not execute the example itself.
 harness_snapshot: null
 workflow:
   graph: standard-change
   node: admit
   role: coordinator
-  # runtime.family는 실행 runtime(예: codex, claude_code). 권장 id 형식은 <runtime>-<task>-<role>.
+  # runtime.family is the executing runtime (e.g., codex, claude_code). Recommended id format is <runtime>-<task>-<role>.
   actor: {id: local-agent, kind: agent, context: work-context, runtime: {family: unknown, version: null}}
   state: OPEN
 scope:
-  # 이 Task의 실제 사용자 위임 원문 위치와 내용. project.yaml에 누적하지 않는다.
+  # Location and content of the actual user delegation's original text for this Task. Do not accumulate in project.yaml.
   authorization: null
   read: []
   write: []
@@ -21,24 +21,24 @@ scope:
   risk_tags: []
   risk_reason: null
   children: []
-# 각 항목: id, requirement(의무 문장), check(관찰/검사 방법).
+# Each entry: id, requirement (obligation sentence), check (observation/check method).
 criteria: []
 plan:
   identity: null
   summary: null
   artifacts: []
-  # scope.children이 있는 분해 작업이면 Coverage Matrix sidecar의 manifest ID를 적는다.
-  # sidecar는 kind coverage_matrix, task(이 Packet id), scope(artifact/revision/sections/basis),
-  # obligations(local_id, source{artifact, excerpt, fingerprint}, disposition, 처분별 field)를 가진다.
-  # 전체를 이 Packet에 복사하지 않는다. 의미는 core.yaml packet_semantics.coverage를 따른다.
+  # For decomposing work with scope.children, write the manifest ID of the Coverage Matrix sidecar.
+  # The sidecar has kind coverage_matrix, task (this Packet's id), scope (artifact/revision/sections/basis),
+  # and obligations (local_id, source{artifact, excerpt, fingerprint}, disposition, per-disposition fields).
+  # Do not copy the whole thing into this Packet. Semantics follow core.yaml packet_semantics.coverage.
   coverage_matrix: null
-  # 필요 시 what / why / human_check / residual_risks를 채운다.
+  # Fill what / why / human_check / residual_risks as needed.
   review_brief: null
-# 각 항목: id/path/revision/selector/kind; 선택 summary와 links.
-# 날짜·시각·숫자처럼 보이는 문자열(revision 등)과 ': '가 들어간 문자열은 따옴표로 감싼다. YAML parser가 timestamp·숫자·mapping으로 읽을 수 있다.
-# edge는 relation/to/source_selector이며 원본의 명시 참조만 도출한다.
+# Each entry: id/path/revision/selector/kind; optional summary and links.
+# Quote strings that look like dates·times·numbers (e.g., revision) and strings containing ': '. A YAML parser may read them as timestamps·numbers·mappings.
+# Edges are relation/to/source_selector; derive only explicit references in the original.
 artifacts: []
-# 후보 준비 후 id/artifacts/producers를 채운다. producers는 actor 형식이다.
+# After preparing the candidate, fill id/artifacts/producers. producers are in actor format.
 candidate: null
 verification:
   verdict: not_run
@@ -46,35 +46,35 @@ verification:
   independence_reason: null
   # id/artifact/subject/criteria/availability/verdict/applicability.
   evidence: []
-# kind/actor/role/subject/verdict/basis/independence. 실제 판단만 추가한다.
-# human_gate에는 선택 gate_class(ambiguous_semantic·high_impact·scope_change)를 둔다.
-# guard에 쓰지 않는 기록은 kind record와 subkind를 쓰고 verdict는 자유 텍스트다. kind를 빠뜨리지 않는다. 예:
+# kind/actor/role/subject/verdict/basis/independence. Add only actual judgments.
+# human_gate carries the chosen gate_class (ambiguous_semantic·high_impact·scope_change).
+# Records not used by guards use kind record with a subkind, and verdict is free text. Do not omit kind. Example:
 # - {kind: record, subkind: handoff_reconciliation, actor: {id: codex-t1-executor, kind: agent, context: ..., runtime: {family: codex, version: null}},
-#    role: executor, subject: t1-plan-v1, verdict: checkpoint 일치, basis: git status 관찰, independence: null}
+#    role: executor, subject: t1-plan-v1, verdict: checkpoint matches, basis: git status observation, independence: null}
 decisions: []
 delivery:
   required: false
   target: null
   receipt: null
   applicability: null
-  # 각 항목: risk, owner, condition (+ 선택 id, owner_kind, owner_ref, due, inherited_from).
-  # 종료하는 이 Task 자신을 owner로 두지 않는다. 문자열은 종료 인계로 인정되지 않는다.
+  # Each entry: risk, owner, condition (+ optional id, owner_kind, owner_ref, due, inherited_from).
+  # Do not make the closing Task itself its own owner. Strings are not recognized as closure handoffs.
   residual_risks: []
-  # 이전 Task residual의 해소·대체·이전·수용: ref(<task>#<id>), status, to, basis. append만 한다.
+  # Resolution·replacement·transfer·acceptance of earlier Task residuals: ref(<task>#<id>), status, to, basis. Append only.
   residual_dispositions: []
 recovery:
   status: clear
-  # 작업량·위임에 맞는 유한 상한. 비어 있으면 실행 전 계획에서 정한다.
+  # Finite upper bound fitting the workload·delegation. If empty, set it in the plan before executing.
   max_attempts: null
-  # id/action/state/receipt. 중단·불명확한 시도를 삭제하거나 초기화하지 않는다.
+  # id/action/state/receipt. Do not delete or reset interrupted·unclear attempts.
   attempts: []
   reason: null
   resume_node: null
-  # 중단·인계 지점의 최소 재개 상태: actor, base(Git commit), uncommitted, completed, remaining.
+  # Minimal resume state at the interruption/handoff point: actor, base (Git commit), uncommitted, completed, remaining.
   checkpoint: null
-# admit·recover·runtime 전환 때 append: actor, family, capabilities{이름: available|unavailable|gated|not_checked}, basis.
+# Append at admit·recover·runtime transitions: actor, family, capabilities{name: available|unavailable|gated|not_checked}, basis.
 runtime_observations: []
-# 새 evidence 출력이 있으면 root(<evidence_root>/<task id>)와 authoritative/supporting(manifest ID), raw(경로)를 채운다.
+# If there is new evidence output, fill root (<evidence_root>/<task id>) and authoritative/supporting (manifest IDs), raw (paths).
 evidence_manifest: null
-# 관찰한 값만. 모르면 null. evidence bytes 등 계산 가능한 값은 적지 않는다.
+# Only observed values. Unknown means null. Do not record computable values such as evidence bytes.
 telemetry: {}

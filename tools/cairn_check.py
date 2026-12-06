@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cairn companion validator 진입점(배포 5파일 밖의 별도 검사 도구). 사용법: python3 tools/cairn_check.py --help"""
+"""Entry point for the Cairn companion validator (a separate checking tool outside the 5 distribution files). Usage: python3 tools/cairn_check.py --help"""
 import sys
 from pathlib import Path
 

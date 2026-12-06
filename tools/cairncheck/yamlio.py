@@ -1,4 +1,4 @@
-"""실제 YAML parser(ruamel.yaml, YAML 1.2)로만 읽는다. YAML 의미를 재구현하지 않는다."""
+"""Reads only through a real YAML parser (ruamel.yaml, YAML 1.2). Does not reimplement YAML semantics."""
 from __future__ import annotations
 
 import io
@@ -8,9 +8,9 @@ from typing import Any
 try:
     import ruamel.yaml as _ruamel
     from ruamel.yaml import YAML
-except ImportError as error:  # pragma: no cover - 환경 안내
-    # 환경 오류는 계약 결함(1)과 섞지 않고 호출 오류(2)로 끝낸다.
-    print("ruamel.yaml이 필요합니다: python3 -m pip install -r tools/requirements-dev.txt", file=sys.stderr)
+except ImportError as error:  # pragma: no cover - environment notice
+    # Environment errors exit with a call error (2), not mixed with contract defects (1).
+    print("ruamel.yaml is required: python3 -m pip install -r tools/requirements-dev.txt", file=sys.stderr)
     raise SystemExit(2) from error
 
 PARSER = {
@@ -29,10 +29,10 @@ def _loader() -> YAML:
 
 
 def load(text: str) -> tuple[Any, str | None]:
-    """(데이터, 오류)를 반환한다. 오류가 있으면 데이터는 None이다."""
+    """Returns (data, error). If there is an error, data is None."""
     try:
         return _loader().load(text), None
-    except Exception as error:  # parser 오류 종류는 그대로 보고한다
+    except Exception as error:  # report parser error kinds as-is
         message = str(error).strip().splitlines()
         return None, f"{type(error).__name__}: {' '.join(message)[:400]}"
 

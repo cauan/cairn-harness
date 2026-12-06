@@ -1,4 +1,4 @@
-"""프로젝트 자료 읽기 계층(adapter). 파일시스템 또는 Git object(read-only)에서 읽는다."""
+"""Project data reading layer (adapter). Reads from the filesystem or Git objects (read-only)."""
 from __future__ import annotations
 
 import hashlib
@@ -11,7 +11,7 @@ from . import yamlio
 
 
 class Source:
-    """원시 바이트를 읽고 UTF-8로 해석한다. 개행은 바꾸지 않는다(열거는 splitlines로 LF·CRLF를 같게 다룬다)."""
+    """Reads raw bytes and interprets them as UTF-8. Does not change newlines (enumeration via splitlines treats LF and CRLF the same)."""
 
     label = "source"
 
@@ -28,7 +28,7 @@ class Source:
         try:
             return data.decode("utf-8")
         except UnicodeDecodeError:
-            self.undecodable.add(path)  # UTF-8 text가 아닌 artifact는 정규화·열거하지 않는다
+            self.undecodable.add(path)  # artifacts that are not UTF-8 text are not normalized or enumerated
             return None
 
     def list(self, root: str) -> list[str]:
@@ -62,7 +62,7 @@ class FsSource(Source):
 
 
 class GitSource(Source):
-    """`git show <rev>:<path>`만 사용한다. 작업 트리를 바꾸지 않는다."""
+    """Uses only `git show <rev>:<path>`. Does not change the working tree."""
 
     def __init__(self, repo: Path, rev: str):
         super().__init__()
@@ -85,7 +85,7 @@ class GitSource(Source):
             ["git", "-C", str(self.repo), "ls-tree", "-r", "-z", "--name-only", self.rev, root],
             capture_output=True,
         )
-        # -z: 비ASCII·공백 경로를 quoting 없이 그대로 받는다
+        # -z: receives non-ASCII and whitespace paths verbatim, without quoting
         return sorted(p.decode() for p in result.stdout.split(b"\0") if p) if result.returncode == 0 else []
 
 
@@ -109,7 +109,7 @@ class Project:
         if path not in self.documents:
             text = self.source.read(path)
             if text is None:
-                reason = "UTF-8 text가 아니다" if path in self.source.undecodable else "파일 없음"
+                reason = "not UTF-8 text" if path in self.source.undecodable else "file missing"
                 self.documents[path] = Document(path, None, None, reason)
             else:
                 data, error = yamlio.load(text)
@@ -125,7 +125,7 @@ def contract_version(contract: dict | None) -> int:
 
 
 def open_project(source: Source, extra_contracts: dict[str, dict] | None = None) -> tuple[Project, list[str]]:
-    """project.yaml·distribution.yaml·core.yaml을 읽어 계약 목록을 구성한다."""
+    """Reads project.yaml, distribution.yaml, and core.yaml to build the contract list."""
     project = Project(source)
     notes: list[str] = []
     config = project.load(".harness/project.yaml")
@@ -138,27 +138,28 @@ def open_project(source: Source, extra_contracts: dict[str, dict] | None = None)
     if isinstance(core.data, dict) and project.content_id:
         project.contracts[project.content_id] = core.data
     elif core.data is None:
-        notes.append("프로젝트 core.yaml을 읽지 못했다")
+        notes.append("failed to read the project core.yaml")
     for content_id, contract in (extra_contracts or {}).items():
         project.contracts[content_id] = contract
     return project, notes
 
 
 def text_digests(data: bytes) -> dict[str, str]:
-    """바이트 해시와 개행 동치 표기의 해시.
+    """Hash of the bytes and of newline-equivalence notations.
 
-    UTF-8 text이고 CRLF→LF 뒤에 단독 CR이 남지 않을 때만 CRLF→LF(`lf`)와 그 LF→CRLF(`crlf`)
-    표기를 더한다. LF·CRLF가 섞인 파일은 `lf` 표기로 동치가 된다. 단독 CR(예: `\r\r\n`)·BOM·
-    끝 개행·그 밖의 바이트는 바꾸지 않는다. UTF-8이 아니면 원시 바이트 해시(`raw`)만 낸다.
+    CRLF→LF (`lf`) and its LF→CRLF (`crlf`) notations are added only when the data is UTF-8 text
+    and no lone CR remains after CRLF→LF. Files mixing LF and CRLF become equivalent under the `lf`
+    notation. Lone CR (e.g. `\r\r\n`), BOM, trailing newline, and other bytes are left unchanged.
+    If the data is not UTF-8, only the raw byte hash (`raw`) is produced.
     """
     digests = {"raw": hashlib.sha256(data).hexdigest()}
     try:
         data.decode("utf-8")
     except UnicodeDecodeError:
         return digests
-    lf = data.replace(b"\r\n", b"\n")  # UTF-8에서 CR·LF 바이트는 다중 바이트 문자 안에 나오지 않는다
+    lf = data.replace(b"\r\n", b"\n")  # in UTF-8, CR and LF bytes never appear inside multi-byte characters
     if b"\r" in lf:
-        return digests  # 단독 CR이 있으면 개행 표기만의 차이로 볼 수 없다
+        return digests  # with a lone CR, the difference cannot be attributed to newline notation alone
     digests["lf"] = hashlib.sha256(lf).hexdigest()
     digests["crlf"] = hashlib.sha256(lf.replace(b"\n", b"\r\n")).hexdigest()
     return digests

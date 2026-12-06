@@ -1,10 +1,10 @@
-"""Markdown 구조 단위의 결정적 열거·정규화·식별(core.yaml packet_semantics.coverage).
+"""Deterministic enumeration, normalization, and identification of Markdown structural units (core.yaml packet_semantics.coverage).
 
-지원 범위(명시적 한계):
-- heading은 ATX(`#`)만 인식한다. setext heading은 문단으로 취급한다.
-- table은 `|`로 시작하는 GFM table만 인식한다.
-- blockquote 안의 list·code는 문단 텍스트로 취급한다.
-이 한계는 도구 출력의 not_checked에 포함된다.
+Supported scope (explicit limitations):
+- Only ATX (`#`) headings are recognized. Setext headings are treated as paragraphs.
+- Only GFM tables starting with `|` are recognized.
+- Lists and code inside blockquotes are treated as paragraph text.
+These limitations are included in the not_checked of the tool output.
 """
 from __future__ import annotations
 
@@ -24,14 +24,14 @@ EXCERPT_START = 20
 EXCERPT_STEP = 5
 
 LIMITATIONS = [
-    "setext heading 미인식(문단 취급)",
-    "선행 `|` 없는 table 미인식",
-    "blockquote 안의 list·code는 문단 텍스트로 취급",
+    "setext headings not recognized (treated as paragraphs)",
+    "tables without a leading `|` not recognized",
+    "lists and code inside blockquotes treated as paragraph text",
 ]
 
 
 def normalize(text: str) -> str:
-    """NFC → 링크 표시 텍스트 → 강조 표식 제거 → 공백 정리. marker·table 연결은 열거 단계에서 한다."""
+    """NFC → link display text → emphasis marker removal → whitespace cleanup. Marker and table joining happens in the enumeration step."""
     value = unicodedata.normalize("NFC", text)
     value = LINK.sub(r"\1", value)
     for mark in ("**", "__", "`", "*"):
@@ -99,18 +99,18 @@ def _matches(component: str, heading: Heading) -> bool:
 
 
 def resolve_section(lines: list[str], selector: str) -> tuple[tuple[int, int] | None, str | None]:
-    """heading 경로(' > ' 구분)를 (본문 시작 줄, 끝 줄)로 해석한다."""
+    """Resolves a heading path (' > ' separated) to (body start line, end line)."""
     items = headings(lines)
     components = [c.strip() for c in selector.split(" > ") if c.strip()]
     if not components:
-        return None, "빈 section 경로"
+        return None, "empty section path"
     start, end, level = 0, len(lines), 0
     chosen: Heading | None = None
     for component in components:
         candidates = [h for h in items if start <= h.line < end and h.level > level and _matches(component, h)]
         if len(candidates) != 1:
-            state = "없음" if not candidates else f"{len(candidates)}개와 일치"
-            return None, f"section 경로 해석 실패({component}: {state})"
+            state = "not found" if not candidates else f"matched {len(candidates)} headings"
+            return None, f"section path resolution failed ({component}: {state})"
         chosen = candidates[0]
         level = chosen.level
         later = [h for h in items if h.line > chosen.line and h.level <= chosen.level]
@@ -141,7 +141,7 @@ def _table_row(line: str) -> str:
 
 
 def enumerate_range(artifact: str, lines: list[str], start: int, end: int) -> list[Unit]:
-    """[start, end) 줄 범위의 구조 단위. start 줄이 heading이면 단위가 아니다."""
+    """Structural units in the [start, end) line range. If the start line is a heading, it is not a unit."""
     items = headings(lines)
     heading_lines = {h.line for h in items}
     raw_units: list[tuple[str, int, str]] = []
@@ -176,7 +176,7 @@ def enumerate_range(artifact: str, lines: list[str], start: int, end: int) -> li
                 i += 1
             continue
         if THEMATIC_BREAK.match(line):
-            flush_item()  # 구분선은 단위가 아니다(CommonMark상 list item보다 우선)
+            flush_item()  # a thematic break is not a unit (takes precedence over list items per CommonMark)
             i += 1
             continue
         if stripped.startswith("<!--"):
@@ -186,7 +186,7 @@ def enumerate_range(artifact: str, lines: list[str], start: int, end: int) -> li
             i += 1
             continue
         if not stripped:
-            # 빈 줄 뒤 들여쓴 비-marker 줄은 같은 list item의 계속 문단이다.
+            # An indented non-marker line after a blank line is a continuation paragraph of the same list item.
             if current_item is not None:
                 j = i + 1
                 while j < end and not lines[j].strip():
@@ -218,7 +218,7 @@ def enumerate_range(artifact: str, lines: list[str], start: int, end: int) -> li
             continue
         if stripped.startswith(">"):
             flush_item()
-            # 인용 안의 문단마다 자기 시작 줄 번호를 쓴다(다른 단위와 줄 번호가 겹치지 않게).
+            # Each paragraph inside a quote gets its own start line number (so line numbers do not overlap with other units).
             quoted: list[str] = []
             quote_start: int | None = None
             while i < end and lines[i].strip().startswith(">"):
@@ -238,7 +238,7 @@ def enumerate_range(artifact: str, lines: list[str], start: int, end: int) -> li
             i += 1
             continue
         paragraph_start = i
-        paragraph = [stripped]  # 첫 줄은 항상 소비한다(separator 없는 `|` 줄 등)
+        paragraph = [stripped]  # the first line is always consumed (e.g. a `|` line without a separator)
         i += 1
         while i < end and lines[i].strip() and i not in heading_lines:
             if FENCE.match(lines[i]) or LIST_ITEM.match(lines[i]) or lines[i].strip().startswith(("|", ">", "<!--")):
@@ -249,12 +249,12 @@ def enumerate_range(artifact: str, lines: list[str], start: int, end: int) -> li
     flush_item()
 
     lines_used = [line_no for _, line_no, _ in raw_units]
-    assert len(lines_used) == len(set(lines_used)), "구조 단위의 시작 줄이 겹친다"
+    assert len(lines_used) == len(set(lines_used)), "structural unit start lines overlap"
     units: list[Unit] = []
     counters: dict[tuple[str, ...], int] = {}
     for kind, line_no, raw in sorted(raw_units, key=lambda u: u[1]):
         if not normalize(raw):
-            continue  # 정규화 전문이 빈 줄 조각은 단위가 아니다
+            continue  # blank fragments after normalization are not units
         path = _heading_path(items, line_no)
         counters[path] = counters.get(path, 0) + 1
         units.append(Unit(artifact, kind, line_no, path, counters[path], raw))
@@ -262,7 +262,7 @@ def enumerate_range(artifact: str, lines: list[str], start: int, end: int) -> li
 
 
 def enumerate_sections(artifact: str, text: str, sections: list[str]) -> tuple[list[Unit], list[str]]:
-    """선언 section들의 단위(줄 위치로 중복 제거)와 해석 오류."""
+    """Units of the declared sections (deduplicated by line position) and resolution errors."""
     lines = text.splitlines()
     errors: list[str] = []
     ranges: list[tuple[int, int]] = []
@@ -276,7 +276,7 @@ def enumerate_sections(artifact: str, text: str, sections: list[str]) -> tuple[l
     units: list[Unit] = []
     for start, end in sorted(ranges):
         for unit in enumerate_range(artifact, lines, start, end):
-            key = (unit.line, unit.raw)  # 겹치는 section 선언의 중복만 제거한다
+            key = (unit.line, unit.raw)  # removes only duplicates from overlapping section declarations
             if key not in seen:
                 seen.add(key)
                 units.append(unit)
@@ -285,7 +285,7 @@ def enumerate_sections(artifact: str, text: str, sections: list[str]) -> tuple[l
 
 
 def excerpt_for(norm: str, universe: list[str]) -> str:
-    """scope 안에서 앞부분이 유일해지는 가장 짧은 excerpt(20자부터 5자씩)."""
+    """The shortest prefix unique within the scope (starting at 20 chars, in steps of 5)."""
     if len(norm) <= EXCERPT_START:
         return norm
     length = EXCERPT_START
@@ -298,7 +298,7 @@ def excerpt_for(norm: str, universe: list[str]) -> str:
 
 
 def locate(excerpt: str, units: list[Unit], hint: str | None = None) -> list[Unit]:
-    """excerpt로 시작하는 단위들. 여럿이면 hint가 정확히 하나를 고를 때만 좁힌다."""
+    """Units starting with the excerpt. When several match, narrowed only if the hint picks exactly one."""
     wanted = normalize(excerpt)
     found = [u for u in units if u.norm.startswith(wanted)]
     if len(found) > 1 and hint:

@@ -1,7 +1,8 @@
-"""packet_semantics.next_action의 결정적 projection.
+"""Deterministic projection of packet_semantics.next_action.
 
-같은 snapshot·Packet·Git 상태에서 어느 runtime이 실행해도 같은 결과가 나와야 하는 경계만 계산한다.
-결과는 guard 충족 판정·권한·인수가 아니다. 판단이 필요한 guard 부분은 requires_judgment로 따로 낸다.
+Computes only the boundary that must produce the same result whichever runtime runs it, given the same
+snapshot, Packet, and Git state. The result is not a guard satisfaction verdict, permission, or acceptance.
+Guard parts requiring judgment are reported separately as requires_judgment.
 """
 from __future__ import annotations
 
@@ -14,17 +15,17 @@ from .project import FsSource, Project, contract_version
 
 VOCABULARY = ["none", "recover", "reconcile_checkpoint", "complete_admission", "plan", "request_human_gate",
               "execute", "verify", "independent_review", "accept", "deliver", "settle_close"]
-# contract의 policies.human_gate_tags가 없을 때(이전 계약 미확보)만 쓰는 candidate.4 baseline
+# candidate.4 baseline used only when the contract has no policies.human_gate_tags (earlier contract not obtained)
 FALLBACK_GATE_TAGS = ["architecture", "authentication_security", "db_migration", "canonical_requirement",
                       "equivalent_high_impact"]
 JUDGMENT = {
-    "admit": ["admitted: 위임·목적·기준의 실제 유효성, 필요한 capability 관찰의 충분성"],
-    "plan": ["plan_current: 계획 자기검토·applicability bounded check의 충분성", "태그로 표현되지 않은 실제 고영향 변경 여부"],
-    "execute": ["candidate_ready: 산출물 판본 집합이 실제 변경을 덮는가"],
-    "verify": ["evidence_current: 근거의 적용성·관찰 충분성", "independent_satisfied: 맥락 분리의 실제성"],
-    "accept": ["accepted_current: 인수 판단의 근거 충분성", "parent_reconciled: 결합 영향 대조"],
-    "close": ["delivery_current: 전달 대상과 인수 대상의 관계", "settled: residual 인계의 실질성"],
-    "recover": ["recoverable: 비멱등 효과의 실제 상태"],
+    "admit": ["admitted: actual validity of delegation, objective, and criteria; sufficiency of required capability observation"],
+    "plan": ["plan_current: sufficiency of plan self-review and the applicability bounded check", "whether an actual high-impact change is not expressed by tags"],
+    "execute": ["candidate_ready: does the candidate version set of deliverables cover the actual change"],
+    "verify": ["evidence_current: applicability of evidence and sufficiency of observation", "independent_satisfied: reality of context separation"],
+    "accept": ["accepted_current: sufficiency of grounds for the acceptance judgment", "parent_reconciled: comparison of combined impact"],
+    "close": ["delivery_current: relation between the delivery subject and the acceptance subject", "settled: substance of residual handover"],
+    "recover": ["recoverable: actual state of non-idempotent effects"],
 }
 
 
@@ -49,7 +50,7 @@ def _git_state(root: Path) -> dict | None:
         code, path = raw[:2], raw[3:]
         dirty.append(path)
         if "R" in code or "C" in code:
-            index += 1  # rename 원경로
+            index += 1  # rename original path
     return {"head": head.stdout.strip(), "dirty": sorted(set(dirty))}
 
 
@@ -61,14 +62,14 @@ def project_next_action(project: Project, packet_path: str, observe_git: bool = 
     doc = project.load(packet_path)
     result: dict[str, Any] = {"packet": packet_path, "method": "tool"}
     if doc.error or not isinstance(doc.data, dict) or doc.data.get("kind") != "task":
-        result.update({"error": f"Packet을 해석하지 못했다: {doc.error or 'kind task 아님'}", "next_action": None})
+        result.update({"error": f"failed to interpret the Packet: {doc.error or 'not kind task'}", "next_action": None})
         return result
     data = doc.data
     snapshot = data.get("harness_snapshot")
     contract = project.contracts.get(snapshot)
     known = contract is not None
     config = project.load(".harness/project.yaml").data or {}
-    # 계약이 없으면 프로젝트 현재 계약의 graph·role 의미를 빌리되 그 사실을 표시한다.
+    # Without a contract, borrow the graph and role semantics of the project's current contract but flag that fact.
     basis = contract or project.contracts.get(project.content_id) or {}
     wf = data.get("workflow") or {}
     scope = data.get("scope") or {}
@@ -98,7 +99,7 @@ def project_next_action(project: Project, packet_path: str, observe_git: bool = 
         d.get("kind") == "human_gate" and d.get("verdict") == "approved" and d.get("subject") == identity
         and d.get("role") == "human" and (d.get("actor") or {}).get("kind") == "human" for d in decisions)
     gate_required = bool(tags)
-    gate_ok = gate_ok or not gate_required  # guards.gate_satisfied: gate가 없으면 충족
+    gate_ok = gate_ok or not gate_required  # guards.gate_satisfied: no gate means satisfied
 
     candidate = data.get("candidate") if isinstance(data.get("candidate"), dict) else None
     cid = candidate.get("id") if candidate else None
@@ -106,7 +107,7 @@ def project_next_action(project: Project, packet_path: str, observe_git: bool = 
     recovery = data.get("recovery") or {}
     checkpoint = recovery.get("checkpoint") if isinstance(recovery.get("checkpoint"), dict) else None
     if not candidate:
-        # next_action.excluded_actors: freeze 전 잠정 producer
+        # next_action.excluded_actors: provisional producers before the freeze
         provisional = set()
         if checkpoint and checkpoint.get("completed") and isinstance(checkpoint.get("actor"), str):
             provisional.add(checkpoint["actor"])
@@ -120,7 +121,7 @@ def project_next_action(project: Project, packet_path: str, observe_git: bool = 
         if isinstance(ev, dict) and ev.get("subject") == cid and ev.get("availability") == "available" and ev.get("verdict") == "pass":
             covered |= set(ev.get("criteria") or [])
     missing = [c for c in criteria if c not in covered]
-    # 7차 검토 R7-01: 현재 candidate에 결합된 available 실패·불확정 근거는 미해결 실패다(guards.evidence_current)
+    # 7th review R7-01: available failing or inconclusive evidence bound to the current candidate is an unresolved failure (guards.evidence_current)
     failing = sorted({str(ev.get("id")) for ev in verification.get("evidence") or [] if isinstance(ev, dict)
                       and ev.get("subject") == cid and ev.get("availability") == "available"
                       and ev.get("verdict") in ("fail", "inconclusive")})
@@ -130,7 +131,7 @@ def project_next_action(project: Project, packet_path: str, observe_git: bool = 
         return bool(cid) and any(d.get("kind") == kind and d.get("verdict") == verdict and d.get("subject") == cid
                                  and (d.get("actor") or {}).get("id") not in producers for d in decisions)
 
-    # 같은 candidate의 rejected 판정은 해소되지 않은 충돌이다. 새 candidate로만 다시 판단한다(R7-01)
+    # A rejected verdict on the same candidate is an unresolved conflict. Re-judgment only with a new candidate (R7-01)
     conflicts = sorted({f"{d.get('kind')}:{(d.get('actor') or {}).get('id')}" for d in decisions
                         if d.get("subject") == cid and cid and d.get("kind") in ("independent_review", "acceptance")
                         and d.get("verdict") == "rejected"})
@@ -148,7 +149,7 @@ def project_next_action(project: Project, packet_path: str, observe_git: bool = 
         git_info = _git_state(project.source.root)
         if git_info is not None and checkpoint is not None:
             expected = [p for p in checkpoint.get("uncommitted") or [] if isinstance(p, str)]
-            own = [packet_path, layout_ledger]  # Packet 자신·delivery ledger 갱신은 인계 기록 자체다(next_action.order (3))
+            own = [packet_path, layout_ledger]  # updating the Packet itself and the delivery ledger is the handover record itself (next_action.order (3))
             for path in git_info["dirty"]:
                 if not _under(path, expected + own):
                     mismatch.append(f"unrecorded_change:{path}")
@@ -163,7 +164,7 @@ def project_next_action(project: Project, packet_path: str, observe_git: bool = 
             if outside and state != "CLOSED":
                 mismatch.extend(f"unrecorded_change:{p}" for p in outside)
 
-    # (1)~(4) packet_semantics.next_action.order
+    # (1)–(4) packet_semantics.next_action.order
     if state == "CLOSED":
         action = "none"
     elif recovery.get("status") == "blocked":
@@ -235,7 +236,7 @@ def project_next_action(project: Project, packet_path: str, observe_git: bool = 
         "task_id": data.get("id"),
         "snapshot": snapshot,
         "contract_known": known,
-        "contract_basis": "packet_snapshot" if known else "project_contract(대체 해석, 확정 아님)",
+        "contract_basis": "packet_snapshot" if known else "project_contract(fallback interpretation, not confirmed)",
         "state": state, "node": node, "graph": graph, "role": role, "role_base": base,
         "effective_allow": effective,
         "write_scope": write,
@@ -252,6 +253,6 @@ def project_next_action(project: Project, packet_path: str, observe_git: bool = 
         "next_action": action,
         "blocked_by": blocked_by,
         "requires_judgment": JUDGMENT.get(node, []),
-        "meaning": "결정적 projection이다. guard 충족·권한·인수·Human Gate 판단이 아니다.",
+        "meaning": "A deterministic projection. Not a guard satisfaction, permission, acceptance, or Human Gate judgment.",
     })
     return result

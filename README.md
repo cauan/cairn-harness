@@ -1,85 +1,83 @@
 # Cairn Harness
 
-한국어 · [English](README.en.md)
+Cairn is a **small declarative Harness** for software projects in which LLM agents change code over long periods. Eight files placed inside the project set out, as a contract, authority, task state, verification and acceptance, evidence, recovery after interruption, and closing procedures. Existing agent runtimes such as Claude Code and Codex read and follow this contract.
 
-Cairn은 LLM agent가 장기간 코드를 바꾸는 소프트웨어 프로젝트를 위한 **소형 선언형 Harness**입니다. 프로젝트 안에 두는 8개 파일이 권한·작업 상태·검증과 인수·증거·중단 후 복구·종료 절차를 계약으로 정합니다. Claude Code와 Codex 같은 기존 agent runtime이 이 계약을 읽고 따릅니다.
+> **Current public release:** `1.0.0-candidate.5` (`contract_version` 3, Task `schema_version` 3) + companion validator `cairn_check` 0.3.0
+> This is a release candidate, not the final `1.0.0`. It is still being validated through continued use in real projects.
+> This release does not automatically verify or enforce the order of recording attempts before execution ([Current limitations](#8-current-limitations)).
+> Per-release changes are listed in the [CHANGELOG](CHANGELOG.md).
+> The review and decision history behind this release is in the [design notes](docs/design-notes/README.md).
 
-> **현재 공개 판본:** `1.0.0-candidate.5`(`contract_version` 3, Task `schema_version` 3) + companion validator `cairn_check` 0.3.0
-> 최종 `1.0.0`이 아닌 release candidate입니다. 실제 프로젝트 적용을 이어가며 검증하는 단계입니다.
-> 이 판본은 attempt 사전 기록 순서를 자동으로 검증하거나 강제하지 않습니다([현재 한계](#8-현재-한계)).
-> 판본별 변경 내역은 [CHANGELOG](CHANGELOG.md)에 있습니다.
-> 이 판본이 나오기까지의 검토·결정 이력은 [설계 노트](docs/design-notes/README.md)에 있습니다.
+## Contents
 
-## 목차
-
-1. [Cairn이란?](#1-cairn이란)
-2. [왜 필요한가?](#2-왜-필요한가)
-3. [빠른 시작](#3-빠른-시작)
-4. [주요 기능](#4-주요-기능)
-5. [실제 사용 예시](#5-실제-사용-예시)
-6. [Validator와 보장 범위](#6-validator와-보장-범위)
-7. [상세 문서·변경 이력·설계 배경](#7-상세-문서변경-이력설계-배경)
-8. [현재 한계](#8-현재-한계)
+1. [What is Cairn?](#1-what-is-cairn)
+2. [Why is it needed?](#2-why-is-it-needed)
+3. [Quick start](#3-quick-start)
+4. [Key features](#4-key-features)
+5. [Usage example](#5-usage-example)
+6. [Validator and scope of guarantees](#6-validator-and-scope-of-guarantees)
+7. [Detailed docs, change history, and design background](#7-detailed-docs-change-history-and-design-background)
+8. [Current limitations](#8-current-limitations)
 
 ---
 
-## 1. Cairn이란?
+## 1. What is Cairn?
 
-Cairn은 **agent가 따르는 project-local 계약**입니다. 대상 프로젝트 루트에 복사한 파일 안에 다음을 선언합니다.
+Cairn is **a project-local contract that agents follow**. The files copied into the target project root declare the following.
 
-- 누가 어떤 단계에서 무엇을 할 수 있는가(권한과 역할)
-- 작업이 어떤 단계를 거쳐 끝나는가(workflow와 Task Packet)
-- 무엇을 검증으로, 무엇을 인수로, 무엇을 종료로 보는가
-- 어떤 변경에서 사람의 승인을 받아야 하는가(Human Gate)
-- 근거를 어디에 어떻게 남기고, 중단 뒤 어디서 이어가는가
+- Who can do what at which stage (authority and roles)
+- Which stages a task goes through to finish (workflow and Task Packet)
+- What counts as verification, what counts as acceptance, and what counts as closing
+- Which changes need human approval (Human Gate)
+- Where and how to leave evidence, and where to resume after an interruption
 
-Cairn은 **선언형 Harness이며 독립 실행 agent runtime이 아닙니다.** 명령을 실행하거나 권한을 강제하는 프로그램이 없습니다. 계약을 해석하고 지키는 주체는 그 위에서 일하는 agent와 사람입니다. 실제 runtime이 제공하지 않는 격리나 권한 강제를 Cairn이 제공한다고 가정하면 안 됩니다.
+Cairn is **a declarative Harness, not a standalone agent runtime.** It has no program that runs commands or enforces authority. The agents and people working on top of it are the ones who interpret and keep the contract. Do not assume that Cairn provides isolation or authority enforcement that the actual runtime does not provide.
 
-### Claude Code와 Codex에서 쓰는 방법
+### Using it with Claude Code and Codex
 
-두 runtime은 **같은 Core 의미**를 씁니다. 공통 운영 계약은 `AGENTS.md` 하나뿐이고, runtime별 adapter는 그 의미를 바꾸지 않고 **수행 방법만** 적습니다.
+The two runtimes use **the same Core semantics**. There is only one shared operating contract, `AGENTS.md`. Each runtime adapter describes **only how to carry out** that meaning, without changing it.
 
-| runtime | 진입점 | adapter |
+| runtime | Entry point | adapter |
 |---|---|---|
-| Claude Code | `CLAUDE.md`: `@AGENTS.md`와 `@.harness/adapters/claude-code.md`를 import하는 두 줄 | [`.harness/adapters/claude-code.md`](.harness/adapters/claude-code.md) |
-| Codex | `AGENTS.md`를 native로 읽음 | [`.harness/adapters/codex.md`](.harness/adapters/codex.md)(admit·recover 때 읽음) |
+| Claude Code | `CLAUDE.md`: two lines that import `@AGENTS.md` and `@.harness/adapters/claude-code.md` | [`.harness/adapters/claude-code.md`](.harness/adapters/claude-code.md) |
+| Codex | Reads `AGENTS.md` natively | [`.harness/adapters/codex.md`](.harness/adapters/codex.md) (read at admit and recover) |
 
-adapter에는 capability와 실제 도구의 대응, 독립 맥락을 띄우는 방법, attempt 기록 순서, commit trailer 같은 runtime 관례가 있습니다. adapter는 Human Gate·인수·권한·요구·다음 행동의 의미를 바꾸지 못합니다. 둘이 충돌하면 공통 계약이 우선합니다.
+An adapter covers runtime conventions: how capabilities map to actual tools, how to launch an independent context, the attempt recording order, commit trailers, and similar. An adapter cannot change the meaning of Human Gate, acceptance, authority, requirements, or next action. If the two conflict, the shared contract takes precedence.
 
-### Cairn이 포함하지 않는 것
+### What Cairn does not include
 
-- agent runtime, agent spawning service
-- model/provider adapter(runtime adapter 두 파일은 수행 방법을 적은 문서이며 실행 코드가 아닙니다)
-- sandbox 또는 OS-level permission enforcement
-- graph database, vector database / embeddings
-- CI/CD framework, 자동 update service
-- 범용 semantic validator(결정적 무결성 검사 도구 `cairn_check`는 선택 companion으로 제공합니다)
-- attempt 사전 기록 순서의 자동 검증 또는 강제
+- An agent runtime or agent spawning service
+- Model/provider adapters (the two runtime adapter files are documents that describe how to carry out the contract, not executable code)
+- A sandbox or OS-level permission enforcement
+- A graph database, vector database / embeddings
+- A CI/CD framework or automatic update service
+- A general-purpose semantic validator (a deterministic integrity checking tool, `cairn_check`, is provided as an optional companion)
+- Automatic verification or enforcement of the order of recording attempts before execution
 
 ---
 
-## 2. 왜 필요한가?
+## 2. Why is it needed?
 
-LLM agent가 여러 세션에 걸쳐 같은 프로젝트를 바꾸면 "다음 작업을 잘 하는가"만으로는 부족합니다. 시간이 지날수록 다음 문제가 쌓입니다.
+When LLM agents change the same project across many sessions, "does it do the next task well" is not enough. Over time, the following problems pile up.
 
-| 문제 | Cairn의 대응 |
+| Problem | How Cairn responds |
 |---|---|
-| **맥락 손실과 비대화.** 세션이 바뀌면 이전 결정과 근거를 잃고, 전체 history를 계속 읽으면 context가 커집니다 | 작업 상태를 Task Packet 하나에 두고, 필요한 자료만 단계적으로 회수합니다([4.6](#46-progressive-retrieval)) |
-| **권한과 작업 상태의 혼동.** 누가 무엇을 바꿀 수 있는지, 작업이 어디까지 왔는지가 흐려집니다 | 권한을 역할 ∩ 현재 단계 ∩ Task 범위로 계산하고, 상태를 정해진 어휘로만 씁니다([4.1](#41-authority와-역할), [4.2](#42-workflow와-task-packet)) |
-| **검증과 인수의 혼동.** "테스트 통과", "검토 완료", "커밋·전달 완료"가 하나의 완료로 뭉개지고, 만든 agent가 스스로 인수합니다 | `VERIFIED`·`ACCEPTED`·`CLOSED`를 나누고 producer의 자기 인수를 금지합니다([4.3](#43-independent-review와-acceptance)) |
-| **고위험 변경의 무심한 처리.** 인증·DB migration 같은 변경이 일반 작업과 같은 흐름으로 지나갑니다 | 정해진 위험 범주는 효과 전에 사람의 승인을 받습니다([4.4](#44-human-gate)) |
-| **중단 후 복구 실패.** 재시작하면 이전 시도·실패·판정이 사라지거나 같은 효과가 중복 실행됩니다 | 시도와 재개 지점을 Packet에 남기고, 이어받을 때 Git 상태와 대조합니다([4.7](#47-recovery와-handoff)) |
-| **과거 증거와 현재 정본의 혼재.** 이전 후보의 PASS가 현재 후보에도 유효한 것처럼 쓰이고, 오래된 문서가 현재 문서와 섞입니다 | 증거를 후보·범위에 결합하고, 종료된 기록을 봉인하며, 문서를 class와 temperature로 구분합니다([4.5](#45-evidence와-artifact-lifecycle)) |
+| **Context loss and bloat.** When the session changes, earlier decisions and their rationale are lost. Reading the full history every time makes the context grow | Keeps task state in a single Task Packet and retrieves only the needed material, step by step ([4.6](#46-progressive-retrieval)) |
+| **Confusing authority with task state.** It becomes unclear who can change what, and how far a task has progressed | Computes authority as role ∩ current stage ∩ Task scope, and writes state only in a fixed vocabulary ([4.1](#41-authority-and-roles), [4.2](#42-workflow-and-task-packet)) |
+| **Confusing verification with acceptance.** "Tests passed", "review done", and "committed and delivered" get collapsed into one "done", and the agent that built the work accepts it itself | Separates `VERIFIED`, `ACCEPTED`, and `CLOSED`, and forbids producer self-acceptance ([4.3](#43-independent-review-and-acceptance)) |
+| **Careless handling of high-risk changes.** Changes such as authentication or DB migrations go through the same flow as ordinary work | Defined risk categories get human approval before they take effect ([4.4](#44-human-gate)) |
+| **Failed recovery after interruption.** On restart, earlier attempts, failures, and judgments disappear, or the same effect runs twice | Records attempts and resume points in the Packet, and checks them against Git state when work is taken over ([4.7](#47-recovery-and-handoff)) |
+| **Mixing past evidence with current canonical sources.** A PASS for an earlier candidate is used as if it were valid for the current one, and stale documents mix with current ones | Binds evidence to candidate and scope, seals closed records, and sorts documents by class and temperature ([4.5](#45-evidence-and-artifact-lifecycle)) |
 
-Cairn의 목적은 모든 작업을 무겁게 만드는 것이 아닙니다. **routine 작업은 가볍게 두고, 위험한 변경에만 더 강한 계약을 적용합니다.**
+Cairn's goal is not to make all work heavy. **It keeps routine work light and applies a stronger contract only to risky changes.**
 
 ---
 
-## 3. 빠른 시작
+## 3. Quick start
 
-### 3.1 설치
+### 3.1 Installation
 
-이 저장소를 받은 뒤 배포 파일 8개를 대상 프로젝트 루트에 복사합니다. 숨김 디렉터리 `.harness/`를 빠뜨리지 마세요. 아래 명령은 이 저장소를 받을 작업 디렉터리(대상 프로젝트 밖)에서 실행합니다. 첫 줄의 `TARGET` 값만 Cairn을 적용할 **이미 있는** 프로젝트 디렉터리로 바꾸세요.
+After getting this repository, copy the 8 distribution files into the target project root. Do not miss the hidden directory `.harness/`. Run the commands below from the working directory where you will get this repository (outside the target project). Change only the `TARGET` value on the first line to the **existing** project directory where you will apply Cairn.
 
 ```sh
 TARGET="$HOME/my-project"
@@ -87,57 +85,57 @@ git clone https://github.com/midopa-dept/cairn-harness.git
 cp cairn-harness/AGENTS.md cairn-harness/CLAUDE.md "$TARGET/" && cp -R cairn-harness/.harness "$TARGET/"
 ```
 
-경로에 공백이 있어도 되도록 `"$TARGET"`을 항상 큰따옴표로 감쌉니다. `TARGET` 디렉터리가 없으면 첫 `cp`가 실패하고 `&&` 때문에 `.harness/` 복사도 실행되지 않습니다. 대상 프로젝트에 이미 `AGENTS.md`, `CLAUDE.md`, `.harness/` 또는 다른 agent 지침이 있으면 이 명령을 실행하지 말고, 충돌을 검토해 직접 병합합니다(`cp`는 같은 이름의 파일을 덮어씁니다). `tools/`는 복사 대상이 아닙니다.
+Always wrap `"$TARGET"` in double quotes so that paths with spaces work. If the `TARGET` directory does not exist, the first `cp` fails, and because of `&&` the `.harness/` copy does not run either. If the target project already has `AGENTS.md`, `CLAUDE.md`, `.harness/`, or other agent instructions, do not run this command. Review the conflicts and merge by hand (`cp` overwrites files with the same name). `tools/` is not something you copy.
 
-| 배포 파일 | 역할 |
+| Distribution file | Role |
 |---|---|
-| `AGENTS.md` | 모든 runtime이 따르는 공통 운영 계약(사람이 읽는 형태). Codex의 진입점 |
-| `CLAUDE.md` | Claude Code 진입점. `AGENTS.md`와 Claude Code adapter를 import |
-| `.harness/core.yaml` | lifecycle, role, authority, guard, graph, subgraph, schema, 핵심 정책 |
-| `.harness/project.yaml` | 프로젝트별 로컬 설정 |
-| `.harness/task.example.yaml` | Task Packet 템플릿 |
-| `.harness/distribution.yaml` | 배포 version, content ID, payload SHA-256 |
-| `.harness/adapters/claude-code.md` | Claude Code 수행 방법 |
-| `.harness/adapters/codex.md` | Codex 수행 방법 |
+| `AGENTS.md` | The shared operating contract all runtimes follow (human-readable form). Entry point for Codex |
+| `CLAUDE.md` | Entry point for Claude Code. Imports `AGENTS.md` and the Claude Code adapter |
+| `.harness/core.yaml` | lifecycle, role, authority, guard, graph, subgraph, schema, core policies |
+| `.harness/project.yaml` | Project-specific local settings |
+| `.harness/task.example.yaml` | Task Packet template |
+| `.harness/distribution.yaml` | Distribution version, content ID, payload SHA-256 |
+| `.harness/adapters/claude-code.md` | How to carry out the contract in Claude Code |
+| `.harness/adapters/codex.md` | How to carry out the contract in Codex |
 
-### 3.2 프로젝트 설정
+### 3.2 Project settings
 
-`.harness/project.yaml`에서 프로젝트 고유 값을 정합니다.
+Set the project-specific values in `.harness/project.yaml`.
 
-- `project_id`, `artifact_roots`(agent가 회수할 자료 루트), `task_root`(기본 `.harness/tasks`)
-- `runtime.access_boundary`·`judgment_boundary`: 여러 Task에 걸친 지속 실행 경계
-- 선택 `layout`: 경로별 artifact class, evidence root, relocation·delivery ledger 위치
-- 선택 `extra_human_gate_tags`: 기본 Human Gate 범주에 더할 프로젝트 범주
+- `project_id`, `artifact_roots` (roots of the material the agent retrieves), `task_root` (default `.harness/tasks`)
+- `runtime.access_boundary` and `judgment_boundary`: persistent execution boundaries that span multiple Tasks
+- Optional `layout`: per-path artifact class, evidence root, and the locations of the relocation and delivery ledgers
+- Optional `extra_human_gate_tags`: project categories added to the default Human Gate categories
 
-설정은 실행 권한을 새로 주지 않습니다. Task별 사용자 위임은 설정에 누적하지 않고 각 Task Packet의 `scope.authorization`에 둡니다. 처음부터 직접 채우지 않아도 됩니다. 아래 bootstrap에서 agent가 사용자 요청을 바탕으로 채웁니다.
+Settings do not grant new execution authority. Per-Task user delegation is not accumulated in settings. It goes in each Task Packet's `scope.authorization`. You do not have to fill these in yourself from the start. In the bootstrap below, the agent fills them in based on the user's request.
 
-### 3.3 첫 Task 시작(bootstrap)
+### 3.3 Starting the first Task (bootstrap)
 
-설정이 비어 있고 활성 Task가 없는 상태에서 프로젝트 목표와 요구를 주면, agent는 그 요청을 bootstrap 위임으로 받아들입니다.
+When the settings are empty and there is no active Task, and you give the project goals and requirements, the agent takes that request as a bootstrap delegation.
 
 ```text
-이 프로젝트는 개인 독서 기록 서비스 Booklog다.
-현재 프로젝트에 포함된 Cairn에 따라 bootstrap하고 진행하라.
+This project is Booklog, a personal reading log service.
+Bootstrap and proceed according to the Cairn included in the current project.
 
-주요 요구사항:
+Key requirements:
 - ...
 - ...
 ```
 
-agent는 계약에 따라 다음을 준비합니다.
+Following the contract, the agent prepares the following.
 
-1. repository와 기존 지침을 읽기 전용으로 확인
-2. 주어진 요구를 출처와 함께 구조화하고 실제 미결정 사항만 식별
-3. `project.yaml`과 bootstrap Task Packet 작성(`task.example.yaml`을 `task_root`에 복사하고 `harness_snapshot`에 `distribution.yaml`의 `content_id` 기록)
-4. 목표·요구·핵심 사용자 흐름·초기 domain/data 개념·검증 전략을 정본 문서로 정리
-5. 정본 목차(index)와 첫 implementation Task Packet 준비
-6. 필요한 Human Gate에서만 멈춤
+1. Checks the repository and existing instructions, read-only
+2. Structures the given requirements with their sources and identifies only the real open decisions
+3. Writes `project.yaml` and the bootstrap Task Packet (copies `task.example.yaml` into `task_root` and records the `content_id` from `distribution.yaml` in `harness_snapshot`)
+4. Organizes goals, requirements, core user flows, initial domain/data concepts, and the verification strategy into canonical documents
+5. Prepares the canonical index and the first implementation Task Packet
+6. Stops only at the Human Gates that are needed
 
-bootstrap도 검증·비producer 인수·종료를 거칩니다. 사용자가 Harness 운영 규칙을 prompt마다 다시 설명할 필요는 없습니다.
+Bootstrap also goes through verification, non-producer acceptance, and closing. The user does not need to re-explain the Harness operating rules in every prompt.
 
-### 3.4 Validator 사용(선택)
+### 3.4 Using the validator (optional)
 
-`cairn_check`는 이 저장소의 `tools/`에 있는 report-only 검사 도구입니다. 대상 프로젝트에 복사할 필요가 없고, `--project`로 대상 프로젝트를 가리켜 실행합니다. Python 3.9 이상과 `ruamel.yaml`이 필요합니다. 3.1과 같은 셸·같은 작업 디렉터리에서 `TARGET`을 그대로 씁니다. 시스템 Python을 바꾸지 않도록 가상환경에 설치합니다.
+`cairn_check` is a report-only checking tool in this repository's `tools/`. You do not need to copy it into the target project. You run it with `--project` pointing at the target project. It requires Python 3.9 or later and `ruamel.yaml`. Use `TARGET` as-is, in the same shell and the same working directory as in 3.1. Install into a virtual environment so the system Python is not changed.
 
 ```sh
 python3 -m venv cairn-venv
@@ -148,67 +146,67 @@ python3 cairn-harness/tools/cairn_check.py --project "$TARGET" check
 python3 cairn-harness/tools/cairn_check.py --project "$TARGET" health
 ```
 
-Task Packet이 생긴 뒤에는 다음 행동을 확인할 수 있습니다. `PACKET`은 프로젝트 루트 기준 Packet 경로로 바꾸고, 대상 프로젝트는 Git 저장소여야 합니다(`--git`).
+Once a Task Packet exists, you can check the next action. Replace `PACKET` with the Packet path relative to the project root. The target project must be a Git repository (`--git`).
 
 ```sh
 PACKET=".harness/tasks/my-first-task.yaml"
 python3 cairn-harness/tools/cairn_check.py --project "$TARGET" next-action --packet "$PACKET" --git
 ```
 
-`check`의 종료 코드는 0 `PASS`, 1 `FAIL`, 2 호출 오류, 3 `INCONCLUSIVE`입니다. Task Packet이 하나도 없는 새 프로젝트에서는 `no_packets` 때문에 3이 나오는 것이 정상입니다. 3은 성공이 아니라 사람이 미평가 이유를 확인해야 한다는 뜻입니다. 자세한 의미는 [6장](#6-validator와-보장-범위)과 [`tools/README.md`](tools/README.md)에 있습니다.
+The exit codes of `check` are 0 `PASS`, 1 `FAIL`, 2 invocation error, and 3 `INCONCLUSIVE`. In a new project with no Task Packets, getting 3 because of `no_packets` is normal. 3 is not success. It means a person needs to check why evaluation did not happen. Details are in [Chapter 6](#6-validator-and-scope-of-guarantees) and [`tools/README.md`](tools/README.md).
 
-### 3.5 이전 판본을 쓰던 프로젝트
+### 3.5 Projects using an earlier release
 
-이미 `1.0.0-candidate.4` 이하를 적용한 프로젝트는 자동으로 바뀌지 않습니다. 별도 update Task에서 다음을 검토한 뒤 반영합니다.
+Projects that already applied `1.0.0-candidate.4` or earlier do not change automatically. Review the following in a separate update Task, then apply the changes.
 
-- 두 배포본의 diff와 프로젝트 적용성. candidate.5에서 배포 파일이 5개에서 8개로 늘었습니다(기존 `CLAUDE.md`가 있으면 병합).
-- 기존 Packet은 고치지 않습니다. 각 Packet은 자기 `harness_snapshot`의 계약으로 해석하며 새 규칙을 소급하지 않습니다.
-- 새 Task Packet부터 `schema_version` 3과 새 `harness_snapshot`을 씁니다.
-- `project.yaml`은 schema 1을 계속 쓸 수 있습니다. `layout`·`health`를 쓰려면 schema 2로 올립니다.
-- validator를 0.3.0으로 올립니다(0.2.1의 under-checking은 [6.3](#63-자동으로-검증하지-않는-영역)). candidate.4 Packet은 candidate.4 `core.yaml`을 `--contract <content_id>=<path>`로 주면 그 계약으로 검사합니다.
+- The diff between the two distributions and how it applies to the project. In candidate.5 the distribution grew from 5 files to 8 (merge if an existing `CLAUDE.md` is present).
+- Do not modify existing Packets. Each Packet is interpreted under the contract of its own `harness_snapshot`, and new rules are not applied retroactively.
+- Starting with new Task Packets, use `schema_version` 3 and the new `harness_snapshot`.
+- `project.yaml` can keep using schema 1. To use `layout` and `health`, raise it to schema 2.
+- Upgrade the validator to 0.3.0 (for 0.2.1's under-checking, see [6.3](#63-areas-not-validated-automatically)). For candidate.4 Packets, if you supply the candidate.4 `core.yaml` with `--contract <content_id>=<path>`, they are checked under that contract.
 
-판본별 차이는 [CHANGELOG](CHANGELOG.md)를 보세요.
+For differences between releases, see the [CHANGELOG](CHANGELOG.md).
 
 ---
 
-## 4. 주요 기능
+## 4. Key features
 
-아래 기능은 모두 현재 판본에서 함께 작동하는 하나의 계약입니다. 규범 원문은 [`AGENTS.md`](AGENTS.md)와 [`.harness/core.yaml`](.harness/core.yaml)입니다.
+All the features below are one contract that works together in the current release. The normative sources are [`AGENTS.md`](AGENTS.md) and [`.harness/core.yaml`](.harness/core.yaml).
 
-### 4.1 Authority와 역할
+### 4.1 Authority and roles
 
-agent의 실제 권한은 역할 이름 하나로 정해지지 않습니다.
+An agent's actual authority is not set by a role name alone.
 
 ```text
-effective authority = 역할 allow ∩ 현재 workflow 노드 allow ∩ Task scope.allow
-                      (모든 deny와 경로 제한을 추가 적용)
+effective authority = role allow ∩ current workflow node allow ∩ Task scope.allow
+                      (all denies and path restrictions also apply)
 ```
 
-- 역할은 coordinator·specifier·designer·planner·executor·verifier·reviewer·integrator·steward 9개입니다. 예를 들어 executor는 산출물을 바꿀 수 있지만 인수할 수 없고, reviewer는 검토·인수할 수 있지만 산출물을 고칠 수 없습니다.
-- 하위 계층은 권한을 좁힐 수만 있고 조용히 넓힐 수 없습니다. 선언되지 않은 기능은 금지입니다.
-- 쓰기는 `scope.write`, 읽기는 `scope.read`에 적힌 경로에만 적용됩니다.
-- `scope.authorization`은 실제 사용자 위임의 위치와 내용입니다. agent가 스스로 권한을 만들 수 없고, 새 세션의 위임은 날짜·actor와 함께 덧붙이기만 합니다.
-- 위임 문장이 마지막 단계(예: 인수까지)를 정하면 그 단계까지만 하고, 다음 단계는 보고만 합니다.
+- There are 9 roles: coordinator, specifier, designer, planner, executor, verifier, reviewer, integrator, and steward. For example, an executor can change outputs but cannot accept them. A reviewer can review and accept but cannot modify outputs.
+- Lower layers can only narrow authority. They cannot silently widen it. Functions that are not declared are forbidden.
+- Writes apply only to paths listed in `scope.write`, and reads only to paths listed in `scope.read`.
+- `scope.authorization` is the location and content of the actual user delegation. The agent cannot create authority for itself. A new session's delegation is only appended, with date and actor.
+- If the delegation sentence sets a final stage (for example, up to acceptance), the agent goes only up to that stage and only reports the next stage.
 
-### 4.2 Workflow와 Task Packet
+### 4.2 Workflow and Task Packet
 
-작업 하나는 **Task Packet** 하나(YAML)입니다. Packet은 목적, 범위와 위임, 현재 단계와 actor, 인수 기준(criteria), 관련 자료 manifest, 후보(candidate), 검증 근거, 결정, 전달, 복구 상태를 한 곳에 담습니다. 계획서·검토서·보고서를 매번 따로 만들지 않고, 재개에 필요한 최소 상태를 복구 가능하게 유지하는 것이 기본입니다.
+One task is one **Task Packet** (YAML). A Packet holds, in one place, the purpose, scope and delegation, current stage and actor, acceptance criteria, a manifest of related materials, the candidate, verification evidence, decisions, delivery, and recovery state. The default is not to produce separate plans, reviews, and reports each time, but to keep the minimum state needed to resume in a recoverable form.
 
-기본 workflow graph `standard-change`의 단계는 다음과 같습니다. 각 단계에는 참여 역할, 허용 기능, 진입 조건(guard)이 정해져 있습니다.
+The stages of the default workflow graph `standard-change` are as follows. Each stage defines its participating roles, allowed functions, and entry conditions (guards).
 
 ```text
 admit → plan → execute → verify → accept → close
-            (실패·중단 시 어느 단계에서든 recover로 이동한 뒤 복귀)
+            (on failure or interruption, move to recover from any stage, then return)
 ```
 
-lifecycle 상태는 네 개이며 서로 대체되지 않습니다.
+There are four lifecycle states, and none substitutes for another.
 
-| 상태 | 뜻 |
+| State | Meaning |
 |---|---|
-| `OPEN` | 작업 의무를 수행 중이거나, 후보가 바뀌어 판단을 다시 준비함 |
-| `VERIFIED` | 현재 후보의 필수 기준에 적용 가능한 검증 근거가 있음. 인수는 아님 |
-| `ACCEPTED` | 권한 있는 비producer가 현재 후보를 인수함. 종료는 아님 |
-| `CLOSED` | 인수·전달·잔여 의무 인계·정리가 끝남 |
+| `OPEN` | Task obligations are being carried out, or the candidate changed and judgment is being prepared again |
+| `VERIFIED` | Applicable verification evidence exists for the current candidate's required criteria. Not acceptance |
+| `ACCEPTED` | An authorized non-producer accepted the current candidate. Not closing |
+| `CLOSED` | Acceptance, delivery, handoff of remaining obligations, and cleanup are finished |
 
 ```text
 PASS ≠ ACCEPTED
@@ -217,277 +215,279 @@ commit/push ≠ product acceptance
 child ACCEPTED ≠ parent ACCEPTED
 ```
 
-- guard는 충족 근거를 판단하는 선언이며 자동 실행 코드가 아닙니다.
-- 다음에 할 일은 정해진 어휘(`none`·`recover`·`reconcile_checkpoint`·`complete_admission`·`plan`·`request_human_gate`·`execute`·`verify`·`independent_review`·`accept`·`deliver`·`settle_close`)와 순서로 도출합니다. 같은 Packet과 Git 상태라면 어느 runtime이 읽어도 결과가 같아야 합니다.
-- 큰 작업을 child Task로 나누면 parent가 **Coverage Matrix** 하나를 소유합니다. 약속한 정본 section의 모든 구조 단위를 `owned`·`deferred`·`excluded`·`informative` 중 하나로 처분하고, child는 자기 행을 criterion으로 구체화합니다. 행은 excerpt와 fingerprint로 정본에 결합되어 정본이 바뀌면 drift(`suspect`·`ambiguous`·`missing`)로 드러납니다.
-- guard에 쓰지 않는 기록은 decision `kind: record`와 `subkind`로, 프로젝트 확장 정보는 `local`에 둡니다.
-- 각 Packet은 자기 `harness_snapshot`(배포본 `content_id`)의 계약으로 해석합니다. Harness를 업데이트해도 기존 Packet에 새 규칙을 소급하지 않습니다.
+- A guard is a declaration for judging whether there is evidence that it is satisfied. It is not automatically executed code.
+- The next thing to do is derived from a fixed vocabulary (`none`, `recover`, `reconcile_checkpoint`, `complete_admission`, `plan`, `request_human_gate`, `execute`, `verify`, `independent_review`, `accept`, `deliver`, `settle_close`) and a fixed order. Given the same Packet and Git state, the result must be the same no matter which runtime reads it.
+- When a large task is split into child Tasks, the parent owns one **Coverage Matrix**. It disposes of every structural unit of the promised canonical sections as one of `owned`, `deferred`, `excluded`, or `informative`. Each child refines its own rows into criteria. Rows are bound to the canonical source by excerpt and fingerprint, so when the canonical source changes, this shows up as drift (`suspect`, `ambiguous`, `missing`).
+- Records not used by guards go in a decision with `kind: record` and a `subkind`. Project extension information goes in `local`.
+- Each Packet is interpreted under the contract of its own `harness_snapshot` (the distribution's `content_id`). Updating the Harness does not apply new rules retroactively to existing Packets.
 
-### 4.3 Independent Review와 Acceptance
+### 4.3 Independent Review and Acceptance
 
-- **candidate를 만들거나 고친 producer는 그 candidate를 인수할 수 없습니다.** 역할·context·runtime·ID를 바꿔도 같습니다.
-- 인수자는 producer와 다른 실제 actor여야 합니다. **같은 모델이어도 됩니다.**
-- 필수 독립 판단은 성질로 판정합니다. producer와 다른 actor일 것, producer 대화를 상속하지 않을 것, frozen candidate·기준·원자료 같은 bounded input만으로 시작할 것. 대화 fork·resume·continue는 독립이 아닙니다.
-- 수단은 runtime마다 다릅니다. Claude Code는 fork가 아닌 subagent나 새 `claude -p` 프로세스, Codex는 새 `codex exec` 프로세스를 씁니다(각 adapter). 사용자가 그렇게 연 새 세션도 됩니다. 사용한 수단과 입력은 기록합니다.
-- runtime이 다르다는 사실만으로는 독립이 아닙니다. 다른 runtime이라도 producer reasoning을 입력받았다면 분리를 주장하지 않습니다.
-- 적격한 비producer reviewer는 인수(`ACCEPTED`)까지 할 수 있습니다. reviewer가 후보를 고치면 그 reviewer는 producer가 됩니다.
+- **A producer that created or modified a candidate cannot accept that candidate.** This holds even if it changes role, context, runtime, or ID.
+- The acceptor must be a real actor different from the producer. **It may be the same model.**
+- Required independent judgment is decided by its properties. It must be an actor different from the producer. It must not inherit the producer's conversation. It must start only from bounded inputs such as the frozen candidate, criteria, and source materials. Forking, resuming, or continuing a conversation is not independence.
+- The means differ by runtime. Claude Code uses a subagent that is not a fork, or a new `claude -p` process. Codex uses a new `codex exec` process (see each adapter). A new session that the user opened in that way also works. Record the means and inputs used.
+- A different runtime alone is not independence. Even a different runtime does not claim separation if it received the producer's reasoning as input.
+- An eligible non-producer reviewer can go as far as acceptance (`ACCEPTED`). If a reviewer modifies the candidate, that reviewer becomes a producer.
 
 ### 4.4 Human Gate
 
-다음 기본 범주의 변경은 효과가 발생하기 전에 사람의 명시적 승인이 필요합니다. 프로젝트는 범주를 더할 수만 있고 뺄 수 없습니다.
+Changes in the following default categories need explicit human approval before they take effect. A project can only add categories, not remove them.
 
 `architecture` · `authentication_security` · `db_migration` · `canonical_requirement` · `production_effect` · `equivalent_high_impact`
 
-판단은 세 class로 나눕니다.
+Judgments fall into three classes.
 
-| class | 뜻 | 처리 |
+| class | Meaning | Handling |
 |---|---|---|
-| derivable | 정본·결정·근거에서 답이 하나로 도출되고 고위험 범주가 아님 | 진행하고 도출 출처를 남김 |
-| ambiguous_semantic | 출처를 댈 수 있는 정당한 해석이 둘 이상 | Human Gate 질문 |
-| high_impact | 의미는 명확하지만 위 범주에 해당 | 계획 식별(`plan.identity`)에 결합한 명시 승인 |
+| derivable | A single answer follows from canonical sources, decisions, and evidence, and it is not in a high-risk category | Proceed and record the source of the derivation |
+| ambiguous_semantic | Two or more legitimate interpretations, each with a source that can be cited | Human Gate question |
+| high_impact | The meaning is clear, but it falls into one of the categories above | Explicit approval bound to the plan identity (`plan.identity`) |
 
-- 질문은 한 번에 하나만 합니다. 의미 있는 선택지 2~3개, 짧은 장단점, 추천안과 이유를 붙입니다. 이미 정해진 답은 다시 묻지 않습니다.
-- 모델 confidence나 자기평가로 class를 낮추거나 Gate를 생략하지 않습니다.
-- 과거 승인은 같은 범위에서만 재사용하고 새 변경으로 자동 확대하지 않습니다.
+- Ask only one question at a time. Attach 2–3 meaningful options, short pros and cons, and a recommendation with its reason. Do not ask again about answers that are already settled.
+- Do not lower a class or skip the Gate based on model confidence or self-assessment.
+- Reuse a past approval only within the same scope. Do not extend it automatically to new changes.
 
-Human Gate는 모든 작업에 사람을 끼워 넣는 장치가 아니라, **agent가 스스로 넘어서는 안 되는 권위 경계**를 표시하는 장치입니다.
+Human Gate is not a device for inserting a person into every task. It marks **authority boundaries that the agent must not cross on its own**.
 
-### 4.5 Evidence와 Artifact Lifecycle
+### 4.5 Evidence and Artifact Lifecycle
 
-- **증거는 후보·범위에 결합됩니다.** 과거의 PASS나 승인은 현재 후보·범위·판본과의 적용성을 대조한 뒤에만 씁니다. 후보가 바뀌면 필요한 범위를 다시 검증하거나 인수합니다.
-- **대리 관찰 금지.** touch 요구를 CSS 검사로, 시각 품질을 구조·접근성 검사로, 실제 기기를 desktop emulation으로, 체감 latency를 내부 지표로, 1차 경로를 fallback 실행으로 대신한 관찰은 PASS가 아닙니다. 관찰 수단이 없으면 `not_run`입니다.
-- **evidence manifest.** 각 Task의 새 evidence는 자기 namespace(`layout.evidence_root/<Task ID>`)에만 쓰고 authoritative(인수가 직접 기댄 기록)·supporting(설명·재현용 요약)·raw(log·screenshot 등)로 분류합니다.
-- **artifact class와 temperature.** 문서는 canonical·operational·decision·task·evidence·raw_evidence·historical로 나뉘고, 회수 우선순위는 hot·warm·cold입니다. class는 저장하지 않고 `layout`·Task 상태·manifest로 계산합니다. 권장 구조는 `docs` = 현재 프로젝트를 이해하기 위한 문서, `.harness` = Task·evidence·provenance입니다.
-- **봉인(sealed).** 소유 Task가 `CLOSED`인 Packet과 evidence는 고치거나 덮어쓰거나 지우지 않습니다. 재실행은 새 Task namespace에, 정정은 새 기록으로 남깁니다.
-- **relocation ledger.** 문서를 옮길 때는 from·to·content identity를 ledger에 append합니다. 역사 Packet의 옛 경로는 고치지 않고 ledger로 해석합니다. 내용이 바뀌면 이동이 아니라 새 판본입니다. 정리·압축은 삭제가 아닙니다.
-- **residual.** 남은 위험은 `risk`·`owner`·`condition` 구조로 넘기고(선택 `id`·`owner_kind`·`owner_ref`·`due`), 종료하는 Task 자신을 owner로 두지 않습니다. 이전 Task residual의 해소·대체·이전·수용은 후속 Packet의 `delivery.residual_dispositions`에 append합니다.
+- **Evidence is bound to candidate and scope.** Use a past PASS or approval only after checking that it applies to the current candidate, scope, and release. When the candidate changes, verify or accept the needed scope again.
+- **No proxy observation.** These observations are not PASS: a CSS check in place of a touch requirement, structure or accessibility checks in place of visual quality, desktop emulation in place of a real device, internal metrics in place of perceived latency, or a fallback run in place of the primary path. If there is no means of observation, the result is `not_run`.
+- **Evidence manifest.** Each Task writes new evidence only to its own namespace (`layout.evidence_root/<Task ID>`). It classifies the evidence as authoritative (records that acceptance relied on directly), supporting (summaries for explanation and reproduction), or raw (logs, screenshots, and so on).
+- **Artifact class and temperature.** Documents are divided into canonical, operational, decision, task, evidence, raw_evidence, and historical. Retrieval priority is hot, warm, or cold. Class is not stored. It is computed from `layout`, Task state, and the manifest. The recommended structure is `docs` = documents for understanding the current project, and `.harness` = Tasks, evidence, and provenance.
+- **Sealed.** Packets and evidence whose owning Task is `CLOSED` are not modified, overwritten, or deleted. Re-runs go in a new Task namespace, and corrections are left as new records.
+- **Relocation ledger.** When moving a document, append from, to, and content identity to the ledger. Old paths in historical Packets are not modified. They are resolved through the ledger. If the content changes, it is a new version, not a move. Cleanup and compression are not deletion.
+- **Residual.** Remaining risk is handed off in a `risk`, `owner`, `condition` structure (optional `id`, `owner_kind`, `owner_ref`, `due`). The closing Task is not set as its own owner. Resolution, replacement, transfer, or acceptance of a previous Task's residual is appended to the follow-up Packet's `delivery.residual_dispositions`.
 
 ### 4.6 Progressive Retrieval
 
-Cairn은 프로젝트 전체 history를 매번 초기 context로 넣지 않습니다.
+Cairn does not put the whole project history into the initial context every time.
 
 ```text
-ID / metadata → 짧은 summary·제목 → 관련 excerpt → 필요한 경우에만 full artifact
+ID / metadata → short summary/title → relevant excerpt → full artifact only when needed
 ```
 
-- 계약 자체도 필요한 key만 읽습니다(현재 graph·node·역할·Packet 기준 등).
-- 종료된 Task는 objective·state·delivery와 authoritative evidence만 기본으로 보고, supporting과 raw는 필요할 때 이유를 남기고 봅니다.
-- 계획과 기준을 확정하기 전에 정본 목차의 ID·제목·적용 범위에서 관련 공통 의무(요구·보안·architecture 등)를 bounded하게 대조합니다(applicability check).
-- 작은 task-local Artifact Graph는 정본의 **명시 참조에서만** 결정적으로 도출합니다. **graph에 edge가 없다는 사실을 관련 요구가 없다는 뜻으로 쓰지 않습니다.** 찾지 못했거나 적용성이 불명이면 unresolved로 기록하고 관련 claim을 보류합니다.
+- Even the contract itself is read only for the keys needed (the current graph, node, role, Packet criteria, and so on).
+- For closed Tasks, only objective, state, delivery, and authoritative evidence are read by default. Supporting and raw evidence are read when needed, with a reason recorded.
+- Before plans and criteria are finalized, related shared obligations (requirements, security, architecture, and so on) are checked in a bounded way against the IDs, titles, and scope of application in the canonical index (applicability check).
+- A small task-local Artifact Graph is derived deterministically **only from explicit references in canonical sources**. **The absence of an edge in the graph is not taken to mean that no related requirement exists.** If something is not found or its applicability is unclear, it is recorded as unresolved and the related claim is held back.
 
-### 4.7 Recovery와 Handoff
+### 4.7 Recovery and Handoff
 
-- **상태의 authority는 repository bytes·Git identity·Task Packet·durable evidence·사용자 결정 기록뿐입니다.** runtime 메모리·thread·대화 reasoning에만 있는 상태는 authority가 아니며 다른 runtime이 이어받을 수 없습니다.
-- 효과 있는 실행(파일 쓰기, 구현 단계, test·검증 실행, 검토·인수 중의 test·probe 실행, 외부 효과 명령)은 시작 전에 `recovery.attempts`에 기록하고 끝나면 상태와 receipt를 갱신합니다. Packet·Git 읽기, 다음 행동 파악, 결정적 계약 검사, capability 확인처럼 효과 없는 상태 확인은 attempt가 아닙니다.
-- **효과 없음이 분명하지 않은 실행(inline 코드·script·변환 명령 등)은 효과가 있는 것으로 보고, attempt를 먼저 기록한 뒤 실행합니다.** 검토자와 인수자도 같습니다. 검토·인수 중에 test나 probe를 돌리기 전에 자기 attempt를 먼저 기록합니다. 기록은 효과와 같은 쓰기 묶음에 넣지 않고 먼저 저장해 Packet이 읽히는지 확인합니다.
-- 이 순서는 **계약상 의무이며 이 판본에는 자동으로 검사하거나 강제하는 도구가 없습니다.**
-- 시도 수는 Task별 유한 상한(`max_attempts`) 안에서 씁니다. 실패·중단 기록을 지우거나 상한을 임의로 초기화하지 않습니다.
-- 멈추거나 다른 runtime이 이어받을 수 있는 지점에서는 `recovery.checkpoint`(base commit, 의도된 미커밋 경로, 완료/남은 단계)를 실제와 맞춰 둡니다.
-- 이어받는 쪽은 Packet을 읽고 Git HEAD·working tree를 checkpoint와 대조합니다. 출처를 설명할 수 없는 변경이 있으면 `recovery.status: blocked`로 두고 사용자 확인 전에는 진행하지 않습니다. reset·clean·stash로 지우지 않습니다.
-- 같은 working tree에서 두 runtime이 같은 Packet이나 겹치는 쓰기 범위를 동시에 진행하지 않습니다.
+- **The only authorities for state are repository bytes, Git identity, the Task Packet, durable evidence, and records of user decisions.** State that exists only in runtime memory, threads, or conversation reasoning is not authority, and another runtime cannot take it over.
+- Effectful execution (file writes, implementation steps, test and verification runs, test or probe runs during review or acceptance, commands with external effects) is recorded in `recovery.attempts` before it starts, and its status and receipt are updated when it ends. Effect-free state checks are not attempts. Examples are reading the Packet or Git, working out the next action, deterministic contract checks, and capability checks.
+- **Execution that is not clearly effect-free (inline code, scripts, conversion commands, and so on) is treated as effectful: record the attempt first, then run it.** The same applies to reviewers and acceptors. Before running a test or probe during review or acceptance, they first record their own attempt. The record is not put in the same write batch as the effect. It is saved first, and the Packet is checked to be readable.
+- This order is **a contractual obligation, and this release has no tool that automatically checks or enforces it.**
+- The number of attempts stays within a finite per-Task limit (`max_attempts`). Failure and interruption records are not deleted, and the limit is not reset at will.
+- At points where work may stop or another runtime may take over, `recovery.checkpoint` (base commit, intended uncommitted paths, completed/remaining steps) is kept in line with reality.
+- The side taking over reads the Packet and checks Git HEAD and the working tree against the checkpoint. If there are changes whose origin cannot be explained, it sets `recovery.status: blocked` and does not proceed until the user confirms. It does not erase them with reset, clean, or stash.
+- In the same working tree, two runtimes do not work on the same Packet or on overlapping write scopes at the same time.
 
 ### 4.8 Cross-runtime Portability
 
-- 계약은 도구 이름이 아니라 capability 10개로 말합니다: `read_files`·`edit_files`·`execute_commands`·`git`·`network`·`spawn_independent_context`·`browser_observation`·`production_read`·`production_write`·`human_interaction`.
-- admit·recover·runtime 전환 때 필요한 capability를 실제로 관찰해 `runtime_observations`에 `available`·`unavailable`·`gated`·`not_checked`로 남깁니다. 없는 capability를 성공으로 가정하지 않고, 처리(`alternate_path`·`not_available`·`not_run`·`blocker`)를 따로 기록합니다. 선언은 권한이 아닙니다.
-- `actor.runtime`에 runtime family를 기록하고, actor ID는 `<runtime>-<task>-<role>` 형식을 권장합니다.
-- 결정적 경계(state·node·권한·Gate 필요·candidate identity·인수 적격)에서 runtime 사이 판단이 다르면 escalation이 아니라 계약 해석 결함으로 봅니다. `cairn_check next-action`이 이 경계의 기준값을 계산합니다.
+- The contract speaks in terms of 10 capabilities, not tool names: `read_files`, `edit_files`, `execute_commands`, `git`, `network`, `spawn_independent_context`, `browser_observation`, `production_read`, `production_write`, `human_interaction`.
+- At admit, recover, and runtime switches, the needed capabilities are actually observed and recorded in `runtime_observations` as `available`, `unavailable`, `gated`, or `not_checked`. A missing capability is not assumed to succeed. Its handling (`alternate_path`, `not_available`, `not_run`, `blocker`) is recorded separately. A declaration is not authority.
+- Record the runtime family in `actor.runtime`. The recommended actor ID format is `<runtime>-<task>-<role>`.
+- If runtimes judge differently at a deterministic boundary (state, node, authority, need for a Gate, candidate identity, acceptance eligibility), this is treated as a defect in contract interpretation, not as an escalation. `cairn_check next-action` computes the reference values for these boundaries.
 
 ### 4.9 Project Health
 
-`cairn_check health`는 Task 단위 검사와 별도로 프로젝트 정보구조의 신선도를 봅니다. index 신선도, 참조 해결, relocation 무결성, 봉인 경로의 쓰기·수정, residual liveness, raw evidence 위치·크기, 동시 쓰기, 검증 surface drift, adapter drift를 `error`·`warning`·`info`·`not_checked`로 보고합니다. 선택 verification registry를 두면 "검증했다고 생각했지만 suite에서 빠진 runner"를 찾을 수 있습니다. health 결과는 권한·인수·Human Gate 판단이 아닙니다.
+`cairn_check health` looks at the freshness of the project's information structure, separately from per-Task checks. It reports index freshness, reference resolution, relocation integrity, writes and modifications to sealed paths, residual liveness, raw evidence location and size, concurrent writes, verification surface drift, and adapter drift as `error`, `warning`, `info`, or `not_checked`. With an optional verification registry, it can find "runners you thought were verified but that are missing from the suite." Health results are not judgments about authority, acceptance, or Human Gate.
 
 ### 4.10 Git Closeout
 
-Git 프로젝트에서 위임이나 정책이 commit/push를 허용하고, 정상 remote가 있고, Task 범위 안의 변경만 있으면 완료형 closeout을 기본으로 수행합니다. 완료는 단순 `git push`가 아니라 다음 흐름입니다.
+In a Git project, if delegation or policy allows commit/push, a working remote exists, and the only changes are within the Task scope, a completion-style closeout is performed by default. Completion is not just `git push`. It is the following flow.
 
 ```text
-최종 diff 확인
-→ 검증 / 비producer 인수 확인
-→ 완료형 commit 하나
+Check final diff
+→ Confirm verification / non-producer acceptance
+→ One completion commit
 → non-force push
-→ local/remote target identity 확인
-→ clean working tree 확인
-→ 실제 delivery evidence 기록
+→ Confirm local/remote target identity
+→ Confirm clean working tree
+→ Record actual delivery evidence
 ```
 
-- close commit처럼 Packet에 미리 쓸 수 없는 사실은 대화에만 두지 않고 `layout.delivery_ledger`(JSON Lines, append-only)에 기록합니다.
-- force push, 파괴적 reconciliation, 범위 밖 변경 포함, 승인되지 않은 history rewrite는 하지 않습니다.
-- Git 여부나 remote 존재는 권한이 아닙니다. Git·위임·remote가 없으면 제품 실패로 꾸미지 않고 필요한 좁은 사용자 행동만 알립니다.
+- Facts that cannot be written into the Packet in advance, such as the close commit, are not left only in the conversation. They are recorded in `layout.delivery_ledger` (JSON Lines, append-only).
+- No force push, destructive reconciliation, inclusion of out-of-scope changes, or unapproved history rewrite.
+- Being a Git project or having a remote is not authority. If Git, delegation, or a remote is missing, this is not dressed up as a product failure. Only the narrow user action that is needed is reported.
 
 ---
 
-## 5. 실제 사용 예시
+## 5. Usage example
 
-책장 이름 수정 기능처럼 이미 승인된 요구 안의 routine 작업이 Claude Code에서 시작해 Codex로 넘어가는 흐름입니다. 단계 이름은 `standard-change` graph의 노드입니다.
+This is the flow of a routine task within an already approved requirement, such as a feature for renaming a bookshelf. It starts in Claude Code and moves to Codex. Stage names are nodes of the `standard-change` graph.
 
-1. **admit — 작업 접수.** 사용자가 Claude Code에 기능 구현을 맡깁니다. Claude는 새 Task Packet을 만들고 위임 원문을 `scope.authorization`에, 쓰기 범위를 `scope.write`에 적습니다. 필요한 capability를 관찰해 `runtime_observations`에 남깁니다.
-2. **plan — 계획.** 관련 requirement와 공통 의무만 좁게 회수하고(applicability check), 인수 기준(criteria)과 attempt 상한을 정합니다. 고위험 범주가 없으므로 Human Gate는 없습니다.
-3. **execute — 구현.** 파일을 쓰기 전에 attempt를 기록하고, 구현 뒤 상태와 receipt를 갱신합니다.
-4. **중단과 인계.** 구현 도중 세션을 멈추며 `recovery.checkpoint`(base commit, 의도된 미커밋 경로, 완료/남은 단계)를 남깁니다. 다음 세션의 Codex는 Packet을 읽고 `cairn_check next-action --packet <Packet> --git`으로 checkpoint와 Git 상태를 대조한 뒤 남은 구현을 이어갑니다. 산출물 판본을 candidate로 고정할 때 Claude와 Codex 두 actor를 모두 producer로 기록합니다.
-5. **verify — 독립 검토.** producer 대화를 상속하지 않은 새 reviewer 맥락(예: 새 `claude -p` 프로세스)에 frozen candidate·criteria·원자료 경로만 줍니다. producer와 다른 actor라면 같은 모델이어도 됩니다. reviewer는 후보를 고치지 않고 기준별로 판정해 Packet `decisions`에 기록합니다.
-6. **accept — 인수.** reviewer가 producer 목록에 없는 적격 actor이고 필수 기준이 충족되면 `ACCEPTED`로 인수합니다. producer는 자기 후보를 인수하지 않습니다.
-7. **close — 종료.** 최종 diff 확인, commit 하나, non-force push, local/remote identity와 clean 확인, delivery ledger 기록을 거쳐 `CLOSED`가 됩니다. 남은 위험은 owner와 조건을 붙여 넘깁니다.
+1. **admit — intake.** The user asks Claude Code to implement the feature. Claude creates a new Task Packet and writes the original delegation text to `scope.authorization` and the write scope to `scope.write`. It observes the needed capabilities and records them in `runtime_observations`.
+2. **plan — planning.** It narrowly retrieves only the related requirements and shared obligations (applicability check), and sets the acceptance criteria and the attempt limit. No high-risk category applies, so there is no Human Gate.
+3. **execute — implementation.** It records an attempt before writing files, and updates status and receipt after implementing.
+4. **Interruption and handoff.** The session stops partway through implementation and leaves `recovery.checkpoint` (base commit, intended uncommitted paths, completed/remaining steps). In the next session, Codex reads the Packet, checks the checkpoint against Git state with `cairn_check next-action --packet <Packet> --git`, and continues the remaining implementation. When the output version is frozen as a candidate, both actors, Claude and Codex, are recorded as producers.
+5. **verify — independent review.** A new reviewer context that does not inherit the producer conversation (for example, a new `claude -p` process) gets only the frozen candidate, the criteria, and the source material paths. As long as it is an actor different from the producer, it may be the same model. The reviewer does not modify the candidate. It judges each criterion and records the results in the Packet's `decisions`.
+6. **accept — acceptance.** If the reviewer is an eligible actor not on the producer list and the required criteria are met, it accepts the candidate as `ACCEPTED`. A producer does not accept its own candidate.
+7. **close — closing.** The Task becomes `CLOSED` after a final diff check, one commit, a non-force push, confirmation of local/remote identity and a clean tree, and a delivery ledger record. Remaining risks are handed off with an owner and conditions.
 
-로그인이나 session 인증 방식을 바꾸는 고위험 작업이라면 흐름은 같고 다음이 추가됩니다.
+For a high-risk task that changes the login or session authentication method, the flow is the same, with the following additions.
 
-- authentication/security와 관련 architecture 정본을 회수하고 영향받는 ownership·session·persistence 의무를 확인합니다.
-- 계획과 Review Brief를 구체화하고, **실제 변경 전에** 그 계획 식별에 결합한 Human Gate 승인을 받습니다.
-- 영향 범위에 맞춰 검증을 넓히고, 필요한 독립 판단과 비producer 인수를 수행합니다.
+- Retrieve the authentication/security canonical sources and the related architecture canonical sources, and check the affected ownership, session, and persistence obligations.
+- Make the plan and the Review Brief concrete, and **before the actual change**, get Human Gate approval bound to that plan identity.
+- Widen verification to match the affected scope, and carry out the needed independent judgment and non-producer acceptance.
 
 ---
 
-## 6. Validator와 보장 범위
+## 6. Validator and scope of guarantees
 
-### 6.1 `cairn_check`의 역할
+### 6.1 The role of `cairn_check`
 
-`cairn_check` 0.3.0은 Cairn 계약의 결정적 무결성 규칙(VS0~VS6)과 결정적 projection(next action·project health·relocation·evidence tier)을 계산하는 **report-only companion 도구**입니다.
+`cairn_check` 0.3.0 is a **report-only companion tool** that computes the Cairn contract's deterministic integrity rules (VS0–VS6) and deterministic projections (next action, project health, relocation, evidence tier).
 
-- 8개 배포 파일에 포함되지 않습니다. 도구 판본은 계약 `content_id`의 일부가 아니며, 도구가 바뀌어도 계약 `content_id`는 바뀌지 않습니다.
-- 도구는 authority가 아닙니다. Packet·Coverage Matrix·정본을 수정하지 않고 lifecycle 전이·decision·인수를 만들지 않습니다.
-- 도구가 없어도 `core.yaml` `validation_contract.companion`의 규칙과 순서를 사람이나 agent가 직접 수행할 수 있습니다(method `manual`과 수행 범위를 기록).
+- It is not one of the 8 distribution files. The tool version is not part of the contract `content_id`, and changing the tool does not change the contract `content_id`.
+- The tool is not authority. It does not modify Packets, Coverage Matrices, or canonical sources, and it does not create lifecycle transitions, decisions, or acceptance.
+- Without the tool, a person or agent can carry out the rules and order in `core.yaml` `validation_contract.companion` directly (record method `manual` and the scope covered).
 
-| 명령 | 하는 일 |
+| Command | What it does |
 |---|---|
-| `check` | Packet·Coverage Matrix 검사(구문 → schema → 연결 → matrix → drift → 소유권) |
-| `skeleton`·`rows`·`seed` | Coverage Matrix 초안 출력, child 행 회수, criterion 소유 행의 정본 전문 조립 |
-| `next-action --packet PATH [--git]` | state·node·권한·Human Gate·candidate·인수 제외 actor·checkpoint 대조·다음 행동의 결정적 projection. runtime 사이 인계의 기준값 |
-| `health` | project health 보고 |
-| `relocations` | relocation ledger 검사와 옛 경로 해석 |
-| `evidence` | Task별 evidence tier 집계 |
+| `check` | Checks Packets and Coverage Matrices (syntax → schema → links → matrix → drift → ownership) |
+| `skeleton`·`rows`·`seed` | Prints a Coverage Matrix draft, retrieves child rows, and assembles the full canonical text for rows owned by a criterion |
+| `next-action --packet PATH [--git]` | Deterministic projection of state, node, authority, Human Gate, candidate, actors excluded from acceptance, checkpoint comparison, and next action. The reference values for handoff between runtimes |
+| `health` | Project health report |
+| `relocations` | Checks the relocation ledger and resolves old paths |
+| `evidence` | Aggregates evidence tiers per Task |
 
-### 6.2 PASS와 ACCEPTED의 차이
+### 6.2 The difference between PASS and ACCEPTED
 
-| | 뜻 | 누가 |
+| | Meaning | Who |
 |---|---|---|
-| `cairn_check` `PASS` | 선언된 계약의 **결정적 무결성 검사**를 통과했다는 뜻뿐 | 도구(또는 같은 규칙의 수동 수행) |
-| `VERIFIED` | 현재 후보의 필수 기준을 덮는 적격 검증 근거가 있음 | verifier와 필요한 독립 검토 |
-| `ACCEPTED` | 권한 있는 비producer가 현재 후보를 인수함 | producer가 아닌 reviewer·coordinator 또는 사람 |
+| `cairn_check` `PASS` | Only that it passed the declared contract's **deterministic integrity checks** | The tool (or manual execution of the same rules) |
+| `VERIFIED` | Eligible verification evidence exists that covers the current candidate's required criteria | The verifier and any needed independent review |
+| `ACCEPTED` | An authorized non-producer accepted the current candidate | A reviewer or coordinator who is not the producer, or a person |
 
-`PASS`는 정확성도, 제품 인수도, Human Gate 승인도 아닙니다. CI에서는 종료 코드 0만 성공으로 취급하고, 3(`INCONCLUSIVE`)은 사람이 미평가 이유를 확인합니다.
+`PASS` is not correctness, product acceptance, or Human Gate approval. In CI, treat only exit code 0 as success. For 3 (`INCONCLUSIVE`), a person checks why evaluation did not happen.
 
-### 6.3 자동으로 검증하지 않는 영역
+### 6.3 Areas not validated automatically
 
-- **attempt가 효과 있는 실행보다 먼저 기록됐는지**(도구는 attempt 항목 schema와 `max_attempts` 상한만 검사합니다)
-- 내용의 의미적 정확성, scope 선언과 분할의 충분성, `informative` 판정의 타당성, criterion이 정본 의무를 실제로 함의하는지, 관찰 방식의 충분성
-- 인간 승인의 진정성, 실제 runtime actor 격리, OS 수준 권한 강제
-- 임의의 shell 명령이 효과를 내는지에 대한 판별
+- **Whether an attempt was recorded before the effectful execution** (the tool checks only the attempt entry schema and the `max_attempts` limit)
+- Semantic correctness of content, sufficiency of scope declarations and task splitting, validity of `informative` judgments, whether a criterion actually implies the canonical obligation, and sufficiency of the observation method
+- Authenticity of human approval, actual runtime actor isolation, and OS-level authority enforcement
+- Determining whether an arbitrary shell command has effects
 
-알아 둘 동작:
+Behaviors to know:
 
-- validator 0.2.1은 candidate.5 Packet을 거부하지 않고 v3 규칙을 모른 채 PASS할 수 있습니다. candidate.5 프로젝트에는 0.3.0 이상을 쓰세요.
-- 도구보다 새 `contract_version`을 만나면 `contract_newer_than_tool`로 `INCONCLUSIVE`를 냅니다.
-- `task_root`에서 kind 오타나 빈 YAML은 warning `unrecognized_yaml`만 남기고 판정에 영향을 주지 않습니다. 허용 kind는 다음 계약 개정에서 정합니다.
+- Validator 0.2.1 does not reject candidate.5 Packets and may PASS them without knowing the v3 rules. Use 0.3.0 or later for candidate.5 projects.
+- When it meets a `contract_version` newer than the tool, it returns `INCONCLUSIVE` with `contract_newer_than_tool`.
+- In `task_root`, a typo in kind or an empty YAML file only produces the warning `unrecognized_yaml` and does not affect the verdict. The allowed kinds will be defined in the next contract revision.
 
 ---
 
-## 7. 상세 문서·변경 이력·설계 배경
+## 7. Detailed docs, change history, and design background
 
-### 7.1 문서
+### 7.1 Documents
 
-| 문서 | 내용 |
+These documents are written in English.
+
+| Document | Contents |
 |---|---|
-| [`AGENTS.md`](AGENTS.md) | 모든 runtime의 공통 운영 계약(규범 원문) |
-| [`.harness/core.yaml`](.harness/core.yaml) | lifecycle·role·authority·guard·graph·schema·정책의 정본 |
-| [`.harness/adapters/claude-code.md`](.harness/adapters/claude-code.md) · [`.harness/adapters/codex.md`](.harness/adapters/codex.md) | runtime별 수행 방법 |
-| [`.harness/task.example.yaml`](.harness/task.example.yaml) | Task Packet 템플릿과 field 설명 |
-| [`tools/README.md`](tools/README.md) | `cairn_check` 명령·종료 코드·알려진 한계·판본 |
-| [CHANGELOG](CHANGELOG.md) | 공개 판본별 변경 내역 |
-| [설계 노트](docs/design-notes/README.md) | 회고에서 메커니즘을 뽑은 과정, 판본별 검토·결정 이력(16차 독립 검토 REJECT와 release-scope 분리 포함) |
+| [`AGENTS.md`](AGENTS.md) | The shared operating contract for all runtimes (normative source) |
+| [`.harness/core.yaml`](.harness/core.yaml) | The canonical source for lifecycle, role, authority, guard, graph, schema, and policies |
+| [`.harness/adapters/claude-code.md`](.harness/adapters/claude-code.md) · [`.harness/adapters/codex.md`](.harness/adapters/codex.md) | How to carry out the contract in each runtime |
+| [`.harness/task.example.yaml`](.harness/task.example.yaml) | Task Packet template and field descriptions |
+| [`tools/README.md`](tools/README.md) | `cairn_check` commands, exit codes, known limitations, and version |
+| [CHANGELOG](CHANGELOG.md) | Changes in each public release |
+| [Design notes](docs/design-notes/README.md) | How the mechanisms were extracted from a retrospective, and the review and decision history of each version (including 16 rejected independent reviews and the release-scope split) |
 
-### 7.2 판본과 배포본 식별
+### 7.2 Releases and distribution identity
 
-`.harness/distribution.yaml`은 version, distribution ID, content ID, 각 payload 파일의 SHA-256으로 exact distribution을 식별합니다. 복사한 뒤 바꾸는 `.harness/project.yaml` 값이나 실제 Task Packet은 이 identity의 일부가 아닙니다. 버전과 content ID는 출하본 비교용이며 다른 저장소를 조회하라는 지시가 아닙니다.
+`.harness/distribution.yaml` identifies the exact distribution by version, distribution ID, content ID, and the SHA-256 of each payload file. The content ID is the SHA-256 over the payload files, each rendered as `<path>:<sha256>` on its own line, sorted by path. This formula was recorded on 2026-12-05; it does not reproduce content IDs published before that (they came from separate release tooling). Values in `.harness/project.yaml` that you change after copying, and actual Task Packets, are not part of this identity. The version and content ID are for comparing shipped copies. They are not an instruction to look up another repository.
 
-현재 공개본은 최종 `1.0.0`이 아니라 **`1.0.0-candidate.5`**이고, content ID는 `sha256:7a3d4d4f69a346ef9fa4c44973276a7625e52b94e9e56dde742dba5e4b5e00ca`입니다.
+The current public release is **`1.0.0-candidate.5`**, not the final `1.0.0`. Its content ID is `sha256:59d6badcd471824a094b51e20d33704ad833dcb0e3d285346b41883fc80116d0`.
 
-### 7.3 설계 배경과 참고자료
+### 7.3 Design background and references
 
-**Cairn은 Graph Engineering인가?** 부분적으로는 그렇습니다. Cairn은 두 종류의 graph를 구분합니다.
+**Is Cairn Graph Engineering?** Partly, yes. Cairn distinguishes two kinds of graph.
 
-| 영역 | 역할 |
+| Area | Role |
 |---|---|
-| Workflow Graph | 실행 순서, 역할, guard, 상태 전이, reusable subgraph |
-| Artifact Graph | 관련 자료와 정본을 찾기 위한 context 회수 단서 |
+| Workflow Graph | Execution order, roles, guards, state transitions, reusable subgraphs |
+| Artifact Graph | Context retrieval cues for finding related material and canonical sources |
 
-최근 Graph Engineering 문헌은 task organization, agent coordination, runtime state management를 명시적 graph로 외재화하는 방향을 다루며, Cairn의 Workflow Graph도 이 문제영역과 겹칩니다. 그러나 Cairn의 범위에는 authority narrowing, Human Gate, evidence·candidate identity, progressive retrieval, acceptance isolation, recovery policy, distribution boundary, Git closeout도 포함됩니다. 따라서 **Graph Engineering은 Harness의 핵심 구성 요소 중 하나이지 Harness 전체와 동의어가 아닙니다.** Cairn은 LangGraph 같은 stateful orchestration runtime을 구현하지 않습니다.
+Recent Graph Engineering literature deals with externalizing task organization, agent coordination, and runtime state management as explicit graphs, and Cairn's Workflow Graph overlaps with this problem area. However, Cairn's scope also includes authority narrowing, Human Gate, evidence and candidate identity, progressive retrieval, acceptance isolation, recovery policy, distribution boundary, and Git closeout. So **Graph Engineering is one of the core components of the Harness, not a synonym for the whole Harness.** Cairn does not implement a stateful orchestration runtime such as LangGraph.
 
-Cairn은 "완전히 새로운 agent architecture"를 주장하지 않습니다. 여러 기존 아이디어와 가까운 engineering precedent를 참고하거나 사후 대조했고, 그 위에서 project-local lifecycle·authority·evidence 계약을 조합했습니다. **아래 자료는 Cairn의 성능이나 효과를 실험적으로 검증한 근거가 아닙니다.** "참고한 패턴", "비교 대상", "가까운 선례"를 구분해서 봐야 합니다.
+Cairn does not claim to be "an entirely new agent architecture." It drew on several existing ideas and close engineering precedents, or compared itself against them after the fact, and on that basis combined a project-local lifecycle, authority, and evidence contract. **The sources below are not evidence that experimentally validated Cairn's performance or effectiveness.** Read them while keeping "patterns referenced", "comparison targets", and "close precedents" apart.
 
-초기 설계에서 참고한 자료:
+Sources referenced in the initial design:
 
-- **OpenAI — [Harness engineering: leveraging Codex in an agent-first world](https://openai.com/index/harness-engineering/)**: 저장소 안의 짧은 진입점과 project-local knowledge로 agent가 필요한 정본으로 이동하는 방식. progressive retrieval·로컬 운영 규칙과 가까운 참고점이지만, OpenAI의 개발 속도나 자동 review/merge 결과를 Cairn의 성능 주장으로 쓰지 않습니다.
-- **Anthropic — [Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)**: 필요한 정보를 그때그때 회수하고 context를 관리하는 접근. minimal seed + progressive retrieval과 연결되며, 과도한 요약의 정보 손실과 탐색 실패 가능성도 고려합니다.
-- **Aider — [Repository map](https://aider.chat/docs/repomap.html)**: 파일 본문보다 구조와 symbol/signature를 먼저 보여 관련 코드를 고르는 아이디어를 task-local manifest와 비교했습니다. ranking 알고리즘이나 token budget을 채택하지는 않았습니다.
-- **Microsoft — [GraphRAG](https://microsoft.github.io/graphrag/)**: 관계 기반 탐색을 Artifact Graph와 비교했습니다. Cairn은 LLM이 관계를 추론해 knowledge graph를 만들지 않고 **정본의 명시 참조만 결정적으로 투영**합니다.
+- **OpenAI — [Harness engineering: leveraging Codex in an agent-first world](https://openai.com/index/harness-engineering/)**: How short entry points and project-local knowledge in the repository let agents move to the canonical sources they need. A reference point close to progressive retrieval and local operating rules. OpenAI's development speed and automated review/merge results are not used as performance claims for Cairn.
+- **Anthropic — [Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)**: An approach of retrieving needed information as it is needed and managing context. It connects to minimal seed + progressive retrieval. Cairn also takes into account the information loss of excessive summarization and the possibility of search failure.
+- **Aider — [Repository map](https://aider.chat/docs/repomap.html)**: The idea of choosing relevant code by showing structure and symbols/signatures before file bodies was compared with the task-local manifest. Its ranking algorithm and token budget were not adopted.
+- **Microsoft — [GraphRAG](https://microsoft.github.io/graphrag/)**: Relationship-based exploration was compared with the Artifact Graph. Cairn does not have an LLM infer relationships to build a knowledge graph. It **deterministically projects only explicit references in canonical sources**.
 
-Workflow / Graph / Agent orchestration 비교 자료:
+Workflow / Graph / Agent orchestration comparison sources:
 
-- **Anthropic — [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents)**: 미리 정의한 workflow, 환경 피드백, 인간 checkpoint, 유한한 반복 구조를 Workflow Graph·Human Gate·Recovery와 비교했습니다.
-- **Feng et al. — [Graph Engineering in the Era of LLM Agents: From Individual Intelligence to System Intelligence](https://arxiv.org/html/2608.21156v2)**: task organization, agent coordination, runtime state management를 graph 관점에서 체계화한 survey. Cairn은 이 taxonomy 전체의 구현이 아니라 겹치는 project-local workflow/state contract를 가집니다.
-- **LangGraph — [Overview](https://docs.langchain.com/oss/python/langgraph/overview), [Persistence](https://docs.langchain.com/oss/python/langgraph/persistence), [Interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts)**: StateGraph, checkpoint, interrupt/resume를 제공하는 stateful orchestration runtime의 비교 대상. Cairn은 runtime persistence나 automatic resume를 구현하지 않습니다.
-- **luxiaolei — [Graph Engineering](https://github.com/luxiaolei/graph-engineering)**: project-local graph contract에 state, routing, guard, context, evaluation, governance를 함께 두는 가까운 precedent. Cairn은 YAML 기반 Core/Task Packet과 별도의 authority/evidence 의미를 씁니다.
-- **context4ai — [Agent Graph](https://github.com/context4ai/agent-graph)**: 현재 Facts와 Outcome으로 다음 route, 필요한 resource, 완료 evidence를 제한하는 work-contract 접근. Task Packet/context routing과 문제의식이 일부 겹치지만 같은 runtime/SDK 모델은 아닙니다.
+- **Anthropic — [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents)**: Predefined workflows, environment feedback, human checkpoints, and bounded iteration were compared with the Workflow Graph, Human Gate, and Recovery.
+- **Feng et al. — [Graph Engineering in the Era of LLM Agents: From Individual Intelligence to System Intelligence](https://arxiv.org/html/2608.21156v2)**: A survey that systematizes task organization, agent coordination, and runtime state management from a graph perspective. Cairn is not an implementation of this whole taxonomy. It has a project-local workflow/state contract that overlaps with it.
+- **LangGraph — [Overview](https://docs.langchain.com/oss/python/langgraph/overview), [Persistence](https://docs.langchain.com/oss/python/langgraph/persistence), [Interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts)**: A comparison target: a stateful orchestration runtime that provides StateGraph, checkpoints, and interrupt/resume. Cairn does not implement runtime persistence or automatic resume.
+- **luxiaolei — [Graph Engineering](https://github.com/luxiaolei/graph-engineering)**: A close precedent that puts state, routing, guards, context, evaluation, and governance together in a project-local graph contract. Cairn uses a YAML-based Core/Task Packet and its own authority/evidence semantics.
+- **context4ai — [Agent Graph](https://github.com/context4ai/agent-graph)**: A work-contract approach that uses current Facts and Outcome to limit the next route, the needed resources, and completion evidence. Its concerns partly overlap with Task Packet/context routing, but it is not the same runtime/SDK model.
 
-Evidence / provenance / 독립 판단 관련 자료:
+Evidence / provenance / independent judgment sources:
 
-- **Anthropic — [Harness design for long-running application development](https://www.anthropic.com/engineering/harness-design-long-running-apps)**: 생성과 평가의 분리, 장기 세션의 context 관리를 비producer acceptance와 bounded-context 독립 판단 정책과 비교했습니다. topology나 성과 수치를 Cairn의 검증 근거로 쓰지 않습니다.
-- **W3C — [PROV-DM: The PROV Data Model](https://www.w3.org/TR/2013/REC-prov-dm-20130430/)**: entity, activity, revision의 구분을 candidate/artifact/evidence identity와 비교했습니다. W3C PROV ontology를 구현하거나 준수한다고 주장하지 않습니다.
-- **Edge et al. — [From Local to Global: A Graph RAG Approach to Query-Focused Summarization](https://arxiv.org/html/2404.16130v2)**: GraphRAG 원 논문. 문서 집합의 전역 질문/요약 성능을 Artifact Graph나 token 절감 효과로 잘못 전이하지 않도록 경계를 확인했습니다.
+- **Anthropic — [Harness design for long-running application development](https://www.anthropic.com/engineering/harness-design-long-running-apps)**: The separation of generation from evaluation, and context management in long sessions, were compared with the non-producer acceptance and bounded-context independent judgment policies. Its topology and performance figures are not used as validation evidence for Cairn.
+- **W3C — [PROV-DM: The PROV Data Model](https://www.w3.org/TR/2013/REC-prov-dm-20130430/)**: The distinction among entity, activity, and revision was compared with candidate/artifact/evidence identity. Cairn does not claim to implement or conform to the W3C PROV ontology.
+- **Edge et al. — [From Local to Global: A Graph RAG Approach to Query-Focused Summarization](https://arxiv.org/html/2404.16130v2)**: The original GraphRAG paper. It was used to confirm a boundary, so that its performance on global questions and summarization over a document collection is not wrongly carried over to the Artifact Graph or to token savings.
 
-다음은 위 자료에서 그대로 가져온 규칙이 아니라 **Cairn이 project-local contract로 선택한 구체 의미**입니다.
+The following are not rules taken directly from the sources above. They are **concrete semantics that Cairn chose as a project-local contract**.
 
-- `Role ∩ Node ∩ Scope` 권한 계산
+- `Role ∩ Node ∩ Scope` authority computation
 - `VERIFIED ≠ ACCEPTED ≠ CLOSED`
-- child acceptance와 parent acceptance의 분리
-- 모든 candidate에 대한 비producer acceptance
-- Human Gate의 구체 위험 범주
-- 한 번에 하나의 사용자 결정 질문
-- 여덟 파일 distribution snapshot(공통 계약 하나와 얇은 runtime adapter)
-- 정본의 명시 참조에서만 도출하는 Artifact Graph 관계
-- 조건부 Git closeout
+- Separation of child acceptance from parent acceptance
+- Non-producer acceptance for every candidate
+- Concrete risk categories for Human Gate
+- One user decision question at a time
+- An eight-file distribution snapshot (one shared contract and thin runtime adapters)
+- Artifact Graph relations derived only from explicit references in canonical sources
+- Conditional Git closeout
 
-관련 아이디어가 기존 문헌에 있다는 것과, 그 문헌이 위 계약을 도출하거나 검증했다는 것은 구분합니다.
-
----
-
-## 8. 현재 한계
-
-`1.0.0-candidate.5`에서 확인된 범위:
-
-- 선언형 계약과 배포 경계의 정적 일관성, exact distribution identity
-- candidate.4 대비 authority·lifecycle·Human Gate 의미 불변(추가만)과 candidate.3/.4 Packet backward compatibility
-- companion validator의 결정적 검사
-- 소형 fixture에서 Claude Code와 Codex가 실제로 교대 실행한 conformance: Human Gate 판단, 양방향 인계, 비producer 인수, checkpoint가 두 runtime 사이에 같은 의미로 성립한 **관측 실행**. 관측된 시나리오 범위의 근거이며 매 실행을 보장하지 않습니다.
-
-이 판본이 **보장하지 않는 것**:
-
-- **attempt 사전 기록 순서의 자동 검증·강제.** 효과 있는 실행 전에 attempt를 기록하는 것은 계약상 의무이지만 이 판본에는 그 순서를 검사하거나 강제하는 도구가 없습니다. 준수는 runtime·actor와 독립 검토자가 확인해야 합니다. 실제 conformance에서도 runtime의 사전 기록 준수는 실행마다 흔들렸습니다.
-- 임의의 shell 명령이 효과를 내는지에 대한 판별
-- conformance 통과의 매 실행 재현. 시나리오별 반복 분산은 측정하지 않았고, browser가 있는 runtime 경로와 대화형 세션 기본값은 시험하지 않았습니다.
-- subgraph 내부 노드의 `next-action` projection
-
-아직 실증적으로 주장하지 않는 것:
-
-- token 사용량 감소
-- 작업 성공률 향상
-- agent hallucination 감소
-- 실제 runtime actor 격리의 강제
-- 모든 프로젝트에서의 적합성
-- graph 구조 자체의 독립적인 성능 향상
-
-실제 프로젝트 적용에서 특히 확인해야 할 항목:
-
-1. runtime에서 producer/acceptor 분리가 실제로 얼마나 안정적으로 유지되는가
-2. Task Packet 유지 비용이 routine 작업에서 과도하지 않은가
-3. progressive retrieval이 실제 context/token 부담을 줄이면서 누락을 만들지 않는가
+A related idea existing in prior literature is a different thing from that literature having derived or validated the contract above.
 
 ---
 
-## 기본 언어
+## 8. Current limitations
 
-현재 배포본은 사람이 읽는 설명, 계획, 보고, review note, handoff의 기본 언어로 **한국어**를 씁니다. 식별자, 경로, API/CLI 문법, 고유 명칭, 원근거, 자동 도구 출력은 원래 표기를 유지합니다.
+What has been confirmed in `1.0.0-candidate.5`:
 
-## 라이선스
+- Static consistency of the declarative contract and the distribution boundary, and exact distribution identity
+- Authority, lifecycle, and Human Gate semantics unchanged from candidate.4 (additions only), and backward compatibility with candidate.3/.4 Packets
+- Deterministic checks of the companion validator
+- Conformance in which Claude Code and Codex actually took turns running on a small fixture: an **observed run** in which Human Gate judgment, handoff in both directions, non-producer acceptance, and checkpoints held with the same meaning across the two runtimes. It is evidence for the scope of the observed scenarios and does not guarantee every run.
 
-Cairn은 **MIT License**로 배포됩니다. 자세한 내용은 [`LICENSE`](LICENSE)를 확인하세요.
+What this release **does not guarantee**:
+
+- **Automatic verification or enforcement of the order of recording attempts before execution.** Recording an attempt before effectful execution is a contractual obligation, but this release has no tool that checks or enforces that order. Compliance must be confirmed by the runtime, the actor, and independent reviewers. In the actual conformance runs, too, the runtimes' compliance with recording in advance varied from run to run.
+- Determining whether an arbitrary shell command has effects
+- Reproduction of the conformance pass on every run. Run-to-run variance per scenario was not measured, and runtime paths with a browser and interactive session defaults were not tested.
+- `next-action` projection for nodes inside a subgraph
+
+What is not yet claimed empirically:
+
+- Reduced token usage
+- Higher task success rate
+- Reduced agent hallucination
+- Enforcement of actual runtime actor isolation
+- Fitness for every project
+- Independent performance gains from the graph structure itself
+
+Items to check in particular when applying it to real projects:
+
+1. How stably producer/acceptor separation actually holds in the runtime
+2. Whether the cost of maintaining Task Packets is excessive for routine work
+3. Whether progressive retrieval actually reduces the context/token burden without causing omissions
+
+---
+
+## Default language
+
+This distribution uses **English** as the default language for human-readable explanations, plans, reports, review notes, and handoffs. Identifiers, paths, API/CLI syntax, proper names, original sources, and automated tool output keep their original form.
+
+## License
+
+Cairn is distributed under the **MIT License**. See [`LICENSE`](LICENSE) for details.

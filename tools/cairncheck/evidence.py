@@ -1,4 +1,4 @@
-"""evidence tier·크기·temperature의 결정적 계산(core.yaml telemetry.computed, context.evidence_retrieval)."""
+"""Deterministic computation of evidence tier, size, and temperature (core.yaml telemetry.computed, context.evidence_retrieval)."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -24,13 +24,13 @@ def _files(project: Project, path: str) -> list[tuple[str, int]]:
 
 
 def _resolver(project: Project, layout: Layout):
-    """evidence 집계도 relocation ledger로 옛 locator를 해석한다(R8)."""
+    """Evidence aggregation also resolves old locators through the relocation ledger (R8)."""
     from .relocation import invalid_ids, load_ledger, resolve_trace, validate
     ledger = load_ledger(project, layout["relocation_ledger"], project.contracts.get(project.content_id))
     if ledger.present and not any(f["severity"] == "error" for f in ledger.findings):
         validate(project, ledger)
         from .relocation import baseline_check
-        baseline_check(project, ledger)  # health·relocations와 같은 baseline 대조 결과를 쓴다(3차 검토 R3-03)
+        baseline_check(project, ledger)  # writes the same baseline comparison result as health and relocations (3rd review R3-03)
     bad = invalid_ids(ledger)
     ledger_broken = any(f["severity"] == "error" and "#" not in f["where"] for f in ledger.findings)
 
@@ -40,14 +40,14 @@ def _resolver(project: Project, layout: Layout):
 
     def find(path: str) -> tuple[str | None, bool]:
         if covered(path):
-            # 5차 검토 R5-03: ledger가 옮긴 옛 locator는 현재 옛 경로의 파일로 해석하지 않는다(재생성은 오염이다)
+            # 5th review R5-03: old locators moved by the ledger are not interpreted as files at the current old path (regeneration is contamination)
             if _files(project, path):
                 return None, False
         elif _files(project, path):
             return path, False
         if ledger.present and ledger.entries and not ledger_broken:
             final, used, problem = resolve_trace(ledger, path)
-            # 실제로 사용한 chain의 모든 항목이 schema·identity·baseline 검사를 통과해야 한다(R2-05·R3-03·R4-03)
+            # Every entry of the chain actually used must pass schema, identity, and baseline checks (R2-05, R3-03, R4-03)
             if used and final and not problem and not (set(used) & bad) and _files(project, final):
                 return final, True
         return None, False
@@ -82,12 +82,12 @@ def task_evidence(project: Project, view: PacketView, layout: Layout, find=None)
                 if rel in seen:
                     continue
                 seen.add(rel)
-                # 이전 Packet: kind evidence 아래의 원 log·screenshot은 raw로 취급한다(context.evidence_retrieval)
+                # Legacy Packet: original logs and screenshots under kind evidence are treated as raw (context.evidence_retrieval)
                 target = "raw" if legacy and tier != "raw" and layout.is_raw(rel) else tier
                 buckets[target].append((rel, size))
     for tier, files in buckets.items():
         result["tiers"][tier] = {"files": len(files), "bytes": sum(s for _, s in files)}
-    # root 안에서 tier에 선언되지 않은 파일은 미분류(raw 패턴이면 raw로 계산)
+    # Files in the root not declared under a tier are unclassified (counted as raw when matching raw patterns)
     rest_raw, rest_other = [], []
     for root in roots:
         for rel, size in _files(project, root):
@@ -99,7 +99,7 @@ def task_evidence(project: Project, view: PacketView, layout: Layout, find=None)
     result["tiers"]["raw"]["bytes"] += sum(rest_raw)
     result["tiers"]["unclassified"] = {"files": len(rest_other), "bytes": sum(rest_other)}
     result["relocated_locators"] = relocated
-    result["unresolved_locators"] = unresolved  # 0 bytes와 구분한다
+    result["unresolved_locators"] = unresolved  # distinguished from 0 bytes
     closed = view.closed
     result["temperature"] = {"authoritative": "warm" if closed else "hot",
                              "supporting": "cold" if closed else "hot", "raw": "cold" if closed else "hot"}
@@ -115,6 +115,6 @@ def evidence_report(project: Project, task: str | None = None) -> dict:
     default_seed = sum(r["tiers"]["authoritative"]["bytes"] for r in rows if r["state"] == "CLOSED")
     return {"tasks": rows, "total_bytes": total,
             "closed_default_retrieval_bytes": default_seed,
-            "note": "CLOSED Task의 기본 retrieval은 authoritative뿐이다. 이전 Packet은 kind evidence를 authoritative로 계산한다.",
+            "note": "The default retrieval of a CLOSED Task is authoritative only. Legacy Packets count kind evidence as authoritative.",
             "layout_declared": layout.declared,
             "unresolved_locators": sum(len(r["unresolved_locators"]) for r in rows)}

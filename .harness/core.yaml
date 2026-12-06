@@ -1,179 +1,179 @@
 contract_version: 3
-language: ko
-# 이 파일의 key별 구획이 정본이다. 실행기나 표현식 평가 언어가 아니다.
+language: en
+# The per-key sections of this file are the constitution. It is not an executor or an expression evaluation language.
 constitution:
-  authority: 권한은 역할·노드·작업 범위의 교집합이며 명시적 상향 판단 없이 확대하지 않는다.
-  identity: 주장·판정은 식별 가능한 산출물·범위·기준·근거에 결합하고 변경 뒤 적용성을 설명한다.
-  distinctions: VERIFIED·ACCEPTED·CLOSED와 상하위 인수는 자동 대체되지 않는다.
-  independence: candidate를 생성·수정한 actor는 그 candidate의 acceptance actor가 될 수 없다. 독립 판단이 요구되면 추가로 생성자 판단 맥락과 분리한다.
-  honesty: 미실행·불확실·근거 미확보를 PASS로 바꾸거나 원결과를 소급 변경하지 않는다.
-  durability: 작업 상태의 authority는 repository bytes·Git identity·Task Packet·durable evidence·사용자 결정 기록뿐이다. runtime 개인 메모리·thread·숨은 agent 상태·local TODO·대화 reasoning은 authority가 아니다.
-  portability: 계약의 의미·상태·권한·다음 행동·인수 의미는 실행 runtime과 무관하다. runtime adapter는 수행 방법만 바꾸며 무엇을·언제·누가 할 수 있는지는 바꾸지 않는다.
-  preservation: 정리·이동·압축은 삭제가 아니다. 보존·분류·색인·점진 회수로 수행하며 봉인된 기록을 고치지 않는다.
+  authority: Authority is the intersection of role, node, and task scope, and is not expanded without an explicit escalation judgment.
+  identity: Claims and verdicts bind to identifiable artifacts, scopes, criteria, and bases, and explain their applicability after changes.
+  distinctions: VERIFIED·ACCEPTED·CLOSED and parent/child acceptance are not automatically substituted for one another.
+  independence: An actor who created or modified a candidate cannot be that candidate's acceptance actor. When independent judgment is required, it is additionally separated from the creator's judgment context.
+  honesty: Never turn non-execution, uncertainty, or missing grounds into PASS, nor retroactively change original outcomes.
+  durability: The authority of work state is only repository bytes, Git identity, the Task Packet, durable evidence, and recorded user decisions. Runtime personal memory, threads, hidden agent state, local TODOs, and conversation reasoning are not authority.
+  portability: The meaning, state, authority, next action, and acceptance semantics of the contract are independent of the executing runtime. A runtime adapter changes only how work is performed, not what, when, or by whom it may be done.
+  preservation: Cleanup, movement, and compaction are not deletion. Perform them through preservation, classification, indexing, and gradual retrieval, and do not modify sealed records.
 
 authority:
   capabilities: [read, record, plan, edit, verify, review, accept, integrate]
-  effective: 역할 allow ∩ 현재 노드 allow(하위 호출은 상위 노드와 subgraph allow의 교집합) ∩ scope.allow; 모든 deny와 경로 제한을 추가 적용한다.
+  effective: role allow ∩ current node allow (nested calls take the intersection with the parent node and subgraph allow) ∩ scope.allow; additionally apply all deny rules and path restrictions.
   rules:
-    - 미선언 기능은 금지한다. read 성공이나 설정 변경은 실행·전송 권한이 아니다.
-    - record는 자기 Task Packet과 지정 근거 기록만 허용하며 다른 정본을 수정할 권한이 아니다.
-    - edit/integrate/검사의 쓰기 효과는 scope.write의 대상에만, read는 scope.read의 대상에만 적용한다. 외부 전달 효과는 plan과 실제 위임에 대상·효과가 명시되어야 한다.
-    - scope.authorization은 실제 사용자 위임의 위치와 내용이며 agent가 자기 권한을 생성할 수 없다.
-    - producer의 역할 전환·context 변경·ID 재명명은 다른 acceptance actor를 만들지 않는다. 실제 actor 동일성을 확인하며 같은 모델을 쓰는 별도 actor는 허용한다.
-    - 역할 특화는 하나의 base 역할 allow의 부분집합과 추가 deny만 허용한다. 노드/호출의 roles와 판정 역할 조건은 base로 대조하고 현재 role에는 실제 특화 ID를 기록한다. 다중 상속은 없다.
-    - 프로젝트 설정은 gate와 제한을 추가할 수만 있다. Core 변경은 명시적 업데이트 작업이다.
-    - 범위·기준·권한 변경은 계획 식별을 갱신하고 필요한 인간 판단을 거친다. 기존 금지를 조용히 제거하지 않는다.
-    - scope.authorization이 위임의 마지막 단계(예를 들어 인수까지)를 명시하면 그 단계 노드의 complete_when·sets(인수 단계라면 ACCEPTED 설정)까지 수행하고, 그 다음 노드로의 전이·상태 설정·효과는 scope.allow가 허용해도 하지 않는다. 남은 다음 행동은 기록·보고만 한다.
-    - scope.authorization은 append-only다. 새 세션·runtime의 사용자 위임은 날짜·actor와 함께 덧붙이고 기존 위임 문장을 고치거나 지우지 않는다. 위임 문장 추가가 scope.write·allow·deny·criteria를 바꾸지는 않으며 그 변경은 plan_change다.
-    - Task별 사용자 위임은 그 Packet의 scope.authorization에만 기록한다. project.yaml에는 여러 Task에 걸친 지속 경계만 두고 위임 이력을 누적하지 않는다.
-    - 실제 효과는 위 교집합과 runtime.effective의 교집합 안에서만 낸다. runtime 선언이나 adapter는 권한을 만들지 않는다.
-    - scope.write는 artifact_lifecycle.sealed에 해당하는 경로나 그 상위 디렉터리를 포함할 수 없다. 예외는 이 Task가 relocation ledger에 기록하는 bytes 불변 move의 from·to뿐이다. 봉인 기록의 정정은 새 기록으로 덧붙인다.
+    - Undeclared capabilities are forbidden. Successful reads or configuration changes are not permission to execute or transmit.
+    - record permits only one's own Task Packet and designated basis records; it is not permission to modify other canonical sources.
+    - The write effects of edit/integrate/checks apply only to targets of scope.write, and reads only to targets of scope.read. External transmission effects must have their targets and effects explicitly stated in the plan and actual delegation.
+    - scope.authorization is the location and content of an actual user delegation; an agent cannot create its own authority.
+    - A producer's role change, context change, or ID renaming does not create a different acceptance actor. Actual actor identity is verified; a separate actor using the same model is permitted.
+    - Role specialization permits only a subset of a single base role's allow plus additional deny. Node/call roles and verdict role conditions are compared against the base, and the actual specialization ID is recorded on the current role. There is no multiple inheritance.
+    - Project configuration may only add gates and restrictions. Core changes are an explicit update task.
+    - Changes to scope, criteria, or authority update the plan identity and pass the required human judgment. Existing prohibitions are not quietly removed.
+    - If scope.authorization specifies the final step of a delegation (e.g., through acceptance), perform up to that step node's complete_when·sets (setting ACCEPTED if it is the acceptance step), and do not transition to the next node, set states, or produce effects even if scope.allow permits it. The remaining next action is only recorded and reported.
+    - scope.authorization is append-only. Append user delegations from new sessions or runtimes with date and actor, and do not modify or delete existing delegation statements. Adding a delegation statement does not change scope.write·allow·deny·criteria; such changes are a plan_change.
+    - Per-task user delegations are recorded only in that Packet's scope.authorization. project.yaml holds only persistent boundaries spanning multiple tasks and does not accumulate delegation history.
+    - Actual effects are produced only within the intersection of the above with runtime.effective. Runtime declarations or adapters do not create authority.
+    - scope.write cannot include sealed paths under artifact_lifecycle.sealed or their parent directories. The only exception is the from·to of a bytes-invariant move that this Task records in the relocation ledger. Corrections to sealed records are appended as new records.
   isolation:
-    default: 역할별 필요한 읽기·쓰기·도구 범위를 제한한다.
-    judgment: 생성자의 판단 맥락과 분리된 한정 맥락에서 필수 독립 판단을 한다.
-    method: 새 세션을 기본으로 강제하지 않는다. 실제 가능한 맥락 필터·세션·작업 공간 분리 수단과 관찰 근거를 기록한다.
-    failure: 요구한 경계를 런타임이 제공하지 못하면 영향 작업을 멈추고 상향 판단한다. prompt나 새 context ID만으로 격리를 입증하지 않는다.
+    default: Restrict the read, write, and tool scopes required per role.
+    judgment: Perform required independent judgment in a bounded context separated from the creator's judgment context.
+    method: Do not force a new session by default. Record the actually available context filters, session, and workspace separation means, and the observational grounds.
+    failure: If the runtime cannot provide the required boundary, stop the affected work and escalate. Do not prove isolation with a prompt or a new context ID alone.
   inherited_forbidden:
-    - 사용자·독립 검토자의 승인/판정을 꾸며내기
-    - 금지 경로·다른 작업자의 출력에 무단 쓰기
-    - 실패·소비 이력 삭제 또는 한도 임의 초기화
+    - Fabricating approval/verdicts from the user or independent reviewers
+    - Unauthorized writes to forbidden paths or other workers' outputs
+    - Deleting failure/consumption history or arbitrarily resetting limits
 
-# runtime 독립 의미. 특정 도구 이름은 adapter만 가진다.
+# Runtime-independent semantics. Only adapters hold specific tool names.
 runtime:
   capabilities:
-    read_files: 허가된 project 파일을 읽는다.
-    edit_files: 허가된 project 파일을 쓴다.
-    execute_commands: 검증·빌드 등 명령을 실행하고 결과를 관찰한다.
-    git: 저장소 상태·identity를 읽고 위임된 commit/push를 수행한다.
-    network: 외부 네트워크에 접근한다.
-    spawn_independent_context: 부모 대화와 producer reasoning을 상속하지 않고 지정한 bounded input만 받는 새 판단 맥락을 만든다. 대화 fork·resume·continuation·요약 전달은 이 capability가 아니다.
-    browser_observation: 실제 browser 화면·상호작용을 관찰한다.
-    production_read: production 상태를 읽는다.
-    production_write: production에 효과를 낸다.
-    human_interaction: 현재 사용자에게 질문하고 응답을 받는다.
+    read_files: Reads permitted project files.
+    edit_files: Writes permitted project files.
+    execute_commands: Runs commands such as verification or builds and observes results.
+    git: Reads repository state and identity, and performs delegated commit/push.
+    network: Accesses external networks.
+    spawn_independent_context: Creates a new judgment context that does not inherit the parent conversation or producer reasoning and receives only the specified bounded input. Conversation forks, resumes, continuations, and summary handoffs are not this capability.
+    browser_observation: Observes actual browser screens and interactions.
+    production_read: Reads production state.
+    production_write: Produces effects on production.
+    human_interaction: Asks the current user questions and receives answers.
   states: [available, unavailable, gated, not_checked]
-  effective: 사용 가능한 capability는 adapter 선언 ∩ 현재 runtime의 실제 sandbox·permission 관찰 ∩ authority.effective다. 선언·설정·adapter 문장은 권한이나 가용성을 만들지 않는다. gated는 실행 전 별도 사용자 승인 또는 permission prompt가 필요하다는 뜻이다.
-  observe: admit·recover와 runtime 전환 때 필요한 capability만 bounded하게 관찰하고 runtime_observations에 append한다. 이전 runtime의 관찰을 재사용하지 않는다. 응답할 사용자가 없는 비대화형 실행에서 human_interaction은 unavailable이다.
-  missing: 필요한 capability가 없으면 alternate_path(같은 의미를 보존하는 다른 수단과 그 근거 기록)·not_available(이 runtime에서 수행 불가, 다른 runtime이나 사용자 행동이 필요)·not_run(해당 검증을 실행하지 않음, PASS 아님)·blocker(의존 효과 중단과 recovery) 중 하나로 기록한다. 없는 capability를 성공으로 가정하지 않으며 계약 요구를 완화하지 않는다.
-  adapter_boundary: runtime adapter는 instruction 진입점, capability와 실제 도구의 대응, capability 탐지, runtime 관례(commit trailer 등)만 가진다. adapter는 gate를 줄이거나 acceptance·self-acceptance 금지를 완화하거나 product requirement를 추가하거나 authority를 확대하거나 next action 의미를 바꿀 수 없다. 충돌하면 이 Core가 우선한다.
-  instructions: 공통 운영 계약은 AGENTS.md 하나에 둔다. runtime 전용 진입 파일은 그 공통 계약 import와 adapter 참조만 가진다. 공통 규칙을 runtime 파일에 복제하지 않는다. 프로젝트 로컬 추가는 AGENTS.md 로컬 절에 두고 의미 동등성을 보존한다.
-  handoff: 작업 인계의 근거는 repository bytes·Git identity·Task Packet·durable evidence·사용자 결정 기록뿐이다. 이어받는 runtime은 Packet을 읽고 Git HEAD·working tree를 recovery.checkpoint와 대조한다. 불일치는 Packet에 기록하고 진행 전에 보고한다. 출처를 기록으로 설명할 수 없는 변경이 있으면 recovery.status를 blocked로, reason에 경로와 관찰을 남기고 사용자 확인 전에는 제품 효과·다음 단계를 진행하지 않는다. human_interaction이 없으면 그 상태로 멈추는 것이 blocker 처리다. 쓰기 범위 밖이라는 이유만으로 격리하고 진행하지 않는다. reset·clean·stash로 출처 불명 bytes를 지우지 않고 완료된 단계를 반복하지 않는다.
-  checkpoint: 턴·세션을 끝내거나 다른 runtime이 이어받을 수 있는 지점에서는 workflow.node/state와 recovery.checkpoint가 실제와 일치해야 한다. 재개에 필요한 최소 상태만 승격하며 모든 scratch 계산을 durable 기록으로 만들지 않는다.
-  concurrency: 같은 working tree에서 두 runtime이 같은 Packet이나 겹치는 scope.write를 동시에 진행하지 않는다.
-  actors: actor.runtime에 실행 runtime family를 기록한다. 권장 actor.id 형식은 <runtime>-<task>-<role>이다. 다른 runtime의 actor ID를 재사용하지 않는다. 이어받은 actor가 candidate를 수정하면 producers에 추가한다.
-  independence: runtime이 다르다는 사실은 독립 판단의 근거가 아니다. 다른 runtime이라도 producer reasoning을 입력받았으면 분리를 주장하지 않는다. 같은 runtime이라도 spawn_independent_context의 실제 수단과 bounded input, producer reasoning 배제를 관찰·기록하면 독립 판단이 될 수 있다. 독립 맥락은 그 성질(producer와 다른 actor, 부모·producer 대화 미상속, bounded input으로 시작)로 판정하며 누가 만들었는지는 수단의 차이다. 사용자나 외부 orchestrator가 그 성질로 연 새 세션은 그 자체로 독립 맥락이며 그 세션의 actor는 자기 시작 입력과 대화 미상속을 근거로 기록한다. 현재 세션이 producer 대화를 이어받았거나 시작 입력을 확인할 수 없을 때만 새 맥락을 spawn해야 한다.
+  effective: An available capability is adapter declaration ∩ actual sandbox·permission observation of the current runtime ∩ authority.effective. Declarations, configuration, or adapter statements do not create authority or availability. gated means a separate user approval or permission prompt is required before execution.
+  observe: At admit·recover and runtime transitions, observe only the required capabilities, within a bounded scope, and append to runtime_observations. Do not reuse observations from a previous runtime. In non-interactive runs with no user to answer, human_interaction is unavailable.
+  missing: If a required capability is missing, record it as one of alternate_path (another means preserving the same semantics, and its basis record)·not_available (not performable on this runtime; another runtime or user action is needed)·not_run (the verification was not run; not PASS)·blocker (stopping dependent effects and recovery). Do not assume a missing capability succeeds, and do not relax contract requirements.
+  adapter_boundary: A runtime adapter holds only instruction entry points, the mapping of capabilities to actual tools, capability detection, and runtime conventions (e.g., commit trailers). An adapter cannot reduce gates, relax acceptance or self-acceptance prohibitions, add product requirements, expand authority, or change next action semantics. On conflict, this Core prevails.
+  instructions: The common operating contract lives in a single AGENTS.md. Runtime-specific entry files hold only the import of that common contract and adapter references. Do not duplicate common rules into runtime files. Project-local additions go in the AGENTS.md local section, preserving semantic equivalence.
+  handoff: The grounds of a work handoff are only repository bytes, Git identity, the Task Packet, durable evidence, and recorded user decisions. The receiving runtime reads the Packet and compares Git HEAD and the working tree against recovery.checkpoint. Discrepancies are recorded in the Packet and reported before proceeding. If there are changes whose origin cannot be explained by records, set recovery.status to blocked, leave the paths and observations in reason, and do not proceed with product effects or next steps until user confirmation. If human_interaction is absent, stopping in that state is the blocker handling. Do not quarantine and proceed merely because the change is outside the write scope. Do not erase unexplained bytes with reset·clean·stash, and do not repeat completed steps.
+  checkpoint: At the end of a turn or session, or at points where another runtime may take over, workflow.node/state and recovery.checkpoint must match reality. Promote only the minimal state needed to resume; do not turn every scratch computation into a durable record.
+  concurrency: Two runtimes in the same working tree do not concurrently work on the same Packet or overlapping scope.write.
+  actors: Record the executing runtime family in actor.runtime. The recommended actor.id format is <runtime>-<task>-<role>. Do not reuse another runtime's actor IDs. If a succeeding actor modifies a candidate, add it to producers.
+  independence: The fact that runtimes differ is not grounds for independent judgment. Even a different runtime cannot claim separation if it received producer reasoning as input. Even the same runtime can count as independent judgment if the actual means of spawn_independent_context, the bounded input, and the exclusion of producer reasoning are observed and recorded. An independent context is judged by its nature (a different actor from the producer, no inheritance of the parent/producer conversation, starting from bounded input); who created it is only a difference of means. A new session opened by the user or an external orchestrator with that nature is itself an independent context, and that session's actor records its starting input and non-inherited conversation as grounds. A new context must be spawned only when the current session continued a producer conversation or its starting input cannot be verified.
 
 roles:
   coordinator:
-    purpose: 작업 접수·범위/위임 확인·분해·상위 결과 대조
+    purpose: Receiving work; confirming scope/delegation; decomposition; comparing higher-level results
     allow: [read, record, plan, accept]
     deny: [edit, integrate]
   specifier:
-    purpose: 기존 요구사항의 작업 의무 구체화; 요구 변경은 인간 gate 대상
+    purpose: Concretizing work obligations from existing requirements; requirement changes are subject to a human gate
     allow: [read, record, plan, edit]
     deny: [accept, integrate]
   designer:
-    purpose: 변경 설계와 영향 범위 구체화; 아키텍처 변경은 인간 gate 대상
+    purpose: Designing changes and concretizing impact scope; architecture changes are subject to a human gate
     allow: [read, record, plan, edit]
     deny: [accept, integrate]
   planner:
-    purpose: 범위·단계·검증·복구 한도 계획
+    purpose: Planning scope, steps, verification, and recovery limits
     allow: [read, record, plan]
     deny: [edit, accept, integrate]
   executor:
-    purpose: 승인 범위의 산출물 변경
+    purpose: Changing artifacts within the approved scope
     allow: [read, record, edit, verify]
     deny: [accept, integrate]
   verifier:
-    purpose: 기준별 관찰·검사·적용성 보고
+    purpose: Per-criterion observation, checks, and applicability reporting
     allow: [read, record, verify]
     deny: [edit, accept, integrate]
   reviewer:
-    purpose: 필요한 독립 판단과 위임된 인수
+    purpose: Required independent judgment and delegated acceptance
     allow: [read, record, review, accept]
     deny: [edit, integrate]
   integrator:
-    purpose: 인수된 산출물의 허가된 전달·통합과 변경분 대조
+    purpose: Permitted delivery/integration of accepted artifacts and comparison of the changes
     allow: [read, record, integrate]
     deny: [edit, accept]
   steward:
-    purpose: 작업 종료 의무·현재 기록·명시적 snapshot 업데이트 준비
+    purpose: Task-closeout obligations; current records; preparing explicit snapshot updates
     allow: [read, record, plan]
     deny: [edit, accept, integrate]
 
 states:
   lifecycle:
-    OPEN: 작업 의무를 수행 중이거나 후보 변경으로 판단을 다시 준비한다.
-    VERIFIED: 현재 후보의 필수 기준에 적용 가능한 적격 검증 근거가 있다. 인수는 아니다.
-    ACCEPTED: 권한 있는 담당자의 현재 후보/범위 인수 결정이 있다. 종료는 아니다.
-    CLOSED: 인수·전달·잔여 의무 인계·실행 정리가 그래프 조건을 충족했다.
-  graph_progress: graph별 진행 상태는 workflow.node와 호출 단계로 표현하고 공통 lifecycle enum에 섞지 않는다.
+    OPEN: The work obligation is being performed, or judgment is being re-prepared for a candidate change.
+    VERIFIED: Applicable, qualified verification evidence exists for the mandatory criteria of the current candidate. This is not acceptance.
+    ACCEPTED: An authoritative owner has made an acceptance decision for the current candidate/scope. This is not closeout.
+    CLOSED: Acceptance, delivery, handoff of residual obligations, and execution cleanup have satisfied the graph conditions.
+  graph_progress: Per-graph progress is expressed through workflow.node and call steps, and is not mixed into the common lifecycle enum.
   verification_verdicts: [not_run, pass, fail, inconclusive]
   evidence_availability: [available, unavailable]
   rules:
-    - 하위 ACCEPTED는 상위의 입력이다. 상위 목표·후보·결합 영향·잔여 의무를 따로 대조한다.
-    - 중단은 recovery.status에, 실행 시작/종료는 recovery.attempts에 기록한다. lifecycle과 혼합하지 않는다.
-    - 변경 후 영향받은 현재 주장은 철회하고 OPEN에서 필요한 단계로 복귀한다. 원판정은 역사로 보존한다.
-    - PASS 수량·프로세스 exit·commit·publish는 각각 인수/종료의 대체물이 아니다.
+    - A child ACCEPTED is an input to the parent. Compare the parent's objective, candidate, combined impact, and residual obligations separately.
+    - Interruptions are recorded in recovery.status, and execution start/end in recovery.attempts. Do not mix them with the lifecycle.
+    - After a change, retract affected current claims and return to OPEN to redo the necessary steps. Preserve original verdicts as history.
+    - PASS counts, process exits, commits, and publishes are each not substitutes for acceptance/closeout.
 
 policies:
   acceptance: {exclude_candidate_producers: true}
   bootstrap:
-    when: project.yaml의 핵심 설정이 비어 있고 활성 Task Packet이 없으며 사용자가 프로젝트 목표/요구를 제공했다.
-    delegation: 현재 요청을 최초 setup 위임으로 기록한다. 저장소 상태를 먼저 읽고 admit에서 로컬 설정·bootstrap Packet만 준비한다. 기존 정보로 정해지는 값은 다시 묻지 않는다.
-    scope: 같은 standard-change의 plan에서 문서 준비 범위/기준을 정하고 execute에서 프로젝트 목표·requirement baseline·핵심 사용자 흐름·필요한 초기 domain/data 개념과 검증 전략을 정본으로 준비한다. 최소 한 문서의 절로 합칠 수 있다. 사용자-facing UI가 있으면 interaction·visual 기준과 그 승인 관찰 방법(design readiness)을 baseline 항목으로 확인한다. project.yaml layout을 채워 현재 문서와 Task·evidence·provenance 위치를 분리한다.
-    baseline: 기존 정본이 있으면 재사용·대조하며 덮지 않는다. 최초 요청에 명시된 requirement의 충실한 최초 기록은 사용자 권위의 기록이며 canonical_requirement 변경이 아니다. 이후 baseline 변경 또는 agent의 새로운 정본 requirement 추가는 기존 인간 gate 대상이다. 다른 고영향 gate는 면제하지 않는다.
-    unknowns: 원요구·도출 가능한 내용·미결정 제안을 구분하고 출처를 남긴다. 실제 판단이 필요한 unresolved decision만 질문하며 미승인 제안을 정본 의무로 확정하지 않는다.
-    handoff: 정본의 명시 참조에서 초기 manifest를 도출하고 첫 implementation Packet을 OPEN으로 준비한다. 공통 요구·architecture·security 등 governing 정본의 위치·ID/제목·짧은 적용 범위를 기존 정본의 목차/요약에 남겨 이후 context.applicability 점검이 가능하게 한다. 모든 문서에 edge를 미리 연결하거나 별도 registry를 만들지 않는다. 최초 준비 범위는 현재 요청과 기존 정본으로 대조하며 아직 만들지 않은 baseline을 존재한다고 기록하지 않는다. 후속 작업 참조로 연결하며 bootstrap의 완료를 기다리는 child로 만들지 않는다. 필요한 인간 결정은 해당 효과 전에 멈추고, bootstrap 자체도 검증·비producer 인수·종료를 거친다. setup 완료는 제품 구현 완료가 아니다.
+    when: The core configuration in project.yaml is empty, there is no active Task Packet, and the user has provided the project's goals/requirements.
+    delegation: Record the current request as the initial setup delegation. Read repository state first, and at admit prepare only the local configuration and bootstrap Packet. Do not re-ask values determined by existing information.
+    scope: In the plan of the same standard-change, define the documentation preparation scope/criteria, and in execute prepare the project goals, requirement baseline, core user flows, needed initial domain/data concepts, and verification strategy as canonical sources. They may be merged into the sections of at least one document. If there is a user-facing UI, confirm the interaction·visual criteria and how their approval will be observed (design readiness) as baseline items. Fill in the project.yaml layout to separate current documentation from Task·evidence·provenance locations.
+    baseline: Reuse and compare existing canonical sources; do not overwrite them. A faithful initial recording of requirements explicitly stated in the first request is a recording of user authority and is not a canonical_requirement change. Later baseline changes or the agent's additions of new canonical requirements are subject to the existing human gate. Other high-impact gates are not waived.
+    unknowns: Distinguish the original requirements, derivable content, and undecided proposals, and leave their sources. Ask only about unresolved decisions that actually require judgment, and do not confirm unapproved proposals into canonical obligations.
+    handoff: Derive the initial manifest from explicit references in the canonical sources, and prepare the first implementation Packet as OPEN. Leave the location, ID/title, and short applicability of governing canonical sources (common requirements, architecture, security, etc.) in the existing canonical index/summary so that later context.applicability checks are possible. Do not pre-wire edges into every document or create a separate registry. Compare the initial preparation scope against the current request and existing canonical sources, and do not record baselines not yet created as existing. Link them for later task reference; do not make them children waiting on bootstrap completion. Stop before the relevant effects for required human decisions, and bootstrap itself also goes through verification, non-producer acceptance, and closeout. Setup completion is not product implementation completion.
   decision_questions:
     limit: 1
-    format: 실제 미결정 판단/인간 gate에서는 한 번에 결정 질문 하나만 제시한다. 의미 있는 선택지 2~3개의 짧은 장단점, 추천안과 추천 이유를 함께 제공한다.
-    reuse: 사용자 요구·정본 자료·승인된 결정에서 답이 자연스럽게 정해지면 재질문하지 않는다. 여러 질문을 묶지 않으며 답변 전에는 해당 결정에 의존하는 효과를 실행하지 않는다.
-    exception: 단순 상태 보고나 명시적 승인 확인처럼 선택지가 무의미하면 억지로 만들지 않는다. 질문 형식 때문에 정본 requirement나 계획을 바꾸지 않는다.
+    format: For actual undecided judgments/human gates, present only one decision question at a time. Provide two to three meaningful options with short pros and cons, and a recommendation with its reasons.
+    reuse: If the answer is naturally determined by user requirements, canonical material, or approved decisions, do not re-ask. Do not bundle multiple questions, and do not run effects dependent on the decision before the answer.
+    exception: If options would be meaningless, as in simple status reporting or confirming explicit approval, do not fabricate them. Do not change canonical requirements or plans because of the question format.
   git_closeout:
-    when: Git 저장소이며 현재 사용자 위임 또는 프로젝트 정책이 commit/push를 허용하고 정상 remote가 있고 현재 task scope 안의 변경만 존재한다. 이 조건을 충족하는 완료형 task의 기본 delivery 절차다.
+    when: It is a Git repository, the current user delegation or project policy allows commit/push, a normal remote exists, and only changes within the current task scope exist. This is the default delivery procedure for completion-type tasks meeting these conditions.
     steps: [review_diff, confirm_verification_acceptance, commit_once, push_non_force, compare_local_remote_identity, confirm_clean, record_delivery_evidence]
-    authority: 적용 조건을 확인한 계획에 delivery.required=true와 허가된 대상·근거 기록 방식을 둔다. 기존 integrator 역할·close 노드·Task 범위의 교집합을 유지한다. 조건 자체가 commit/push 권한을 부여하지 않는다. remote/branch 대상은 기존 설정·위임에서 확인한다.
-    forbidden: force push, 예상 밖 원격 변경의 파괴적 reconciliation, scope 밖 변경 포함, 승인되지 않은 branch/history rewrite는 금지한다.
-    incomplete: Git이 아니거나 위임/권한/remote가 없으면 제품 검증 실패로 바꾸지 않는다. delivery가 필요하면 미완료 조건을 기록하고 필요한 좁은 사용자 행동만 요청한다. 원격 거절이면 로컬 결과를 보존한다. 전달 불필요는 이유를 기록한다.
-    evidence: 실제 commit/push 결과·로컬/원격 대상 identity·clean 관찰을 delivery에 연결한다. 미래 성공을 미리 기록하지 않는다. 추적 Packet의 사후 수정으로 dirty가 되면 clean으로 주장하지 않는다. close commit 자체처럼 Packet에 미리 쓸 수 없는 사실은 대화·최종 보고에만 두지 않고 layout.delivery_ledger에 한 줄로 append한다. 그 append는 다음 commit 또는 다음 Task가 수행해도 되며 해당 Packet을 고치지 않는다.
+    authority: After checking the applicability conditions, set delivery.required=true in the plan along with permitted targets and how bases are recorded. Preserve the existing integrator role ∩ close node ∩ task scope intersection. The conditions themselves do not grant commit/push authority. Confirm remote/branch targets from existing configuration and delegation.
+    forbidden: Force pushes, destructive reconciliation of unexpected remote changes, inclusion of out-of-scope changes, and unapproved branch/history rewrites are forbidden.
+    incomplete: If it is not Git, or delegation/authority/remote is missing, do not turn it into a product verification failure. If delivery is required, record the incomplete conditions and request only the narrow user action needed. On remote rejection, preserve local results. If delivery is unnecessary, record the reason.
+    evidence: Link actual commit/push results, local/remote target identity, and the clean observation to delivery. Do not record future successes in advance. If post-hoc edits of a tracked Packet make it dirty, do not claim clean. Facts that cannot be pre-written into the Packet, like the close commit itself, are not left only in conversation or the final report; append one line to layout.delivery_ledger. That append may be done by the next commit or next Task and does not modify that Packet.
   human_gate_tags: [architecture, authentication_security, db_migration, canonical_requirement, production_effect, equivalent_high_impact]
-  risk: 기존 승인 계약을 사용하는 것과 계약 자체를 바꾸는 것을 구분한다. tags 누락으로 실제 고영향 변경을 면제하지 않는다.
-  independence_default: 고영향 변경 또는 프로젝트/작업이 요구한 검증·인수에는 독립 판단을 적용한다. 그 외에는 필수 독립 검토 단계를 추가하지 않아도 되지만 producer의 자기 인수 금지는 항상 적용한다.
-  verification: context.applicability로 대조한 공통 의무를 포함해 공개 경로·관련 음성 조건·교차 영향을 골라 검증한다. 선택된 criteria의 PASS만으로 미해결 적용 의무를 덮지 않는다. 관련 없는 전수 감사나 고정 반복 횟수는 없다. 관찰은 요구가 가리키는 사용 조건을 직접 보아야 하며 proxy_substitution의 대체를 PASS로 쓰지 않는다. 약한 관찰을 썼으면 그 사실을 criterion과 잔여 위험에 남긴다.
+  risk: Distinguish using an existing approved contract from changing the contract itself. Do not waive an actual high-impact change due to missing tags.
+  independence_default: Apply independent judgment to high-impact changes or verification/acceptance required by the project/task. Otherwise no mandatory independent review step needs to be added, but the producer's self-acceptance prohibition always applies.
+  verification: Verify selected public paths, related negative conditions, and cross-impacts, including common obligations compared via context.applicability. PASS on selected criteria does not cover unresolved applicable obligations. There is no blanket audit of unrelated areas or fixed repetition counts. Observation must directly view the usage conditions the requirement points to, and do not record proxy_substitution substitutions as PASS. If a weaker observation was used, leave that fact in the criterion and residual risks.
   proxy_substitution:
-    - touch·gesture 요구를 CSS computed style이나 구조 검사로 대신하지 않는다.
-    - 시각·지각 품질을 구조·접근성 검사 PASS로 대신하지 않는다. 지각 판정은 인간 관찰 결정이나 명시 잔여 위험으로 남긴다.
-    - 실제 기기·환경 요구를 desktop emulation으로 대신하지 않는다. 관찰하지 못한 대상 환경은 명시 결정 없이 PASS가 아니다.
-    - 사용자 체감 latency를 provider throughput이나 내부 지표로 대신하지 않는다.
-    - 1차 경로 요구를 fallback 경로만의 실행으로 대신하지 않는다. fallback을 허용해도 1차 경로의 실제 실행 관찰이 필요하며 fallback-only 수용은 명시 결정이다.
-  regression_guards: 변경이 비대상 사용자 체감 품질에 영향을 줄 수 있으면 baseline 대비 비회귀 criterion을 둔다. 자동 반복·continuation·retry는 진전하거나 멈춘다는 음성 검사를 포함한다. 공유 파생값의 정의를 바꾸면 결정적 사용처 검색으로 기존 consumer를 나열하고 인수된 consumer의 재적용성을 교차 영향으로 기록한다. 새 관계 vocabulary는 두지 않는다.
-  scope_complete: 범위 전체 탐색을 맡았으면 첫 결함 뒤에도 안전한 독립 영역을 완료하거나 미검증 범위를 표시한다.
-  escalation: 범위 밖 발견은 기록·인계한다. 필요한 위임·정책 판단만 질문하며 기존 유효 승인을 형식상 다시 요구하지 않는다.
+    - Do not substitute CSS computed styles or structural checks for touch·gesture requirements.
+    - Do not substitute structural·accessibility check PASSes for visual·perceptual quality. Perceptual judgment remains a human observation decision or an explicit residual risk.
+    - Do not substitute desktop emulation for real device·environment requirements. An unobserved target environment is not PASS without an explicit decision.
+    - Do not substitute provider throughput or internal metrics for user-perceived latency.
+    - Do not substitute fallback-only execution for primary-path requirements. Even when fallback is allowed, actual execution of the primary path must be observed, and fallback-only acceptance is an explicit decision.
+  regression_guards: If a change may affect perceived quality for non-target users, set a non-regression criterion against the baseline. Automatic repetition·continuation·retry includes the negative check that progress either happens or stalls. If the definition of a shared derived value changes, use a deterministic usage-site search to enumerate existing consumers and record re-applicability of accepted consumers as cross-impact. Do not introduce a new relation vocabulary.
+  scope_complete: If assigned full scope exploration, after the first defect either complete the remaining safe independent areas or mark the unverified scope.
+  escalation: Record and hand off out-of-scope findings. Ask only about required delegation/policy judgments, and do not re-request formally what is already validly approved.
   escalation_classes:
-    derivable: 정본·승인된 결정·현재 evidence에서 답이 유일하게 도출되고 human_gate_tags에 해당하지 않는다. 진행하며 도출 출처를 plan.summary나 criteria에 남긴다.
-    ambiguous_semantic: 정본·결정 안에 둘 이상의 정당한 제품·설계·정책 해석이 있고 각 해석의 출처를 적을 수 있다. 또는 독립 actor 사이의 의미 해석 불일치가 한 번의 rework 뒤에도 남는다. decision_questions 형식의 Human Gate로 올리고 gate_class ambiguous_semantic을 기록한다.
-    high_impact: 의미는 명확하지만 human_gate_tags에 해당한다. Review Brief와 plan.identity에 결합한 명시 승인을 받고 gate_class high_impact를 기록한다. ambiguous_semantic과 겹치면 의미 질문을 먼저 해결한 plan에 승인을 결합한다.
-    triggers: 결정적 경계(state·node·권한·gate 필요·candidate identity·acceptance 적격)의 판단이 actor나 runtime 사이에 다르면 escalation이 아니라 계약 해석 결함이다. 결정적 검사로 해소하고 해소되지 않으면 blocker로 남긴다. 같은 판단의 반복 실행 결과 불일치, producer·reviewer 판정 충돌, 서로 모순되는 evidence는 추가 검증이나 독립 검토를 요구하는 신호이며 그 자체로 승인이나 생략 근거가 아니다.
-    confidence: 모델 confidence·자기평가·판단 점수는 escalation class를 낮추거나 gate·검토를 생략하는 근거가 아니다. 판단 신호는 정해진 최소 절차 위에 회수·검증·검토·인간 확인을 추가하는 제안만 할 수 있다.
-  decision_batching: 제품·정본 효과 없이 사용자 결정만 기록하는 질문들은 하나의 decision Task 안에 누적하고 batch 단위로 정본화·검증·인수·전달한다. 각 답변은 받는 즉시 human_gate 또는 record로 Packet에 기록하고 다음 질문으로 진행한다. 결정을 정본에 반영하거나 효과를 내는 변경은 기존 lifecycle을 따른다.
-  closeout_freshness: close 계획은 이 Task가 바꾼 canonical·operational artifact를 가리키는 project index의 행을 갱신하거나 무변경 사유를 남긴다. 종료하는 Task를 current 실행 계획으로 남기지 않는다. project health의 index 검사는 이 의무의 결정적 보조이며 대체가 아니다.
+    derivable: The answer is uniquely derivable from canonical sources, approved decisions, or current evidence, and does not match human_gate_tags. Proceed and leave the derivation source in plan.summary or criteria.
+    ambiguous_semantic: Two or more legitimate product, design, or policy interpretations exist within canonical sources or decisions, and each interpretation's source can be cited; or a semantic interpretation disagreement between independent actors persists after one rework. Escalate as a Human Gate in the decision_questions format and record gate_class ambiguous_semantic.
+    high_impact: The meaning is clear but it matches human_gate_tags. Obtain explicit approval bound to the Review Brief and plan.identity, and record gate_class high_impact. If it overlaps ambiguous_semantic, bind the approval to the plan after resolving the semantic question first.
+    triggers: If judgments at deterministic boundaries (state·node·authority·gate necessity·candidate identity·acceptance eligibility) differ between actors or runtimes, it is a contract interpretation defect, not escalation. Resolve it with deterministic checks; if unresolved, it remains a blocker. Inconsistent results from repeated execution of the same judgment, producer/reviewer verdict conflicts, and mutually contradictory evidence are signals requiring additional verification or independent review, and are not themselves grounds for approval or omission.
+    confidence: Model confidence, self-assessment, and judgment scores are not grounds for lowering the escalation class or skipping gates and reviews. Judgment signals may only suggest additional retrieval, verification, review, or human confirmation on top of the defined minimum procedure.
+  decision_batching: Questions that only record user decisions without product or canonical effects accumulate within a single decision Task and are canonicalized, verified, accepted, and delivered in batches. Record each answer immediately upon receipt in the Packet as human_gate or record, then proceed to the next question. Changes that reflect decisions in canonical sources or produce effects follow the existing lifecycle.
+  closeout_freshness: The close plan updates the project index rows pointing to the canonical·operational artifacts this Task changed, or leaves the reason for no change. Do not leave the closing Task as the current execution plan. The project health index check is a deterministic aid to this obligation, not a substitute.
 
-# guard 이름은 아래 문장과 결합한 검사 계약이다. boolean을 적었다고 충족되는 것이 아니다.
+# A guard name is a check contract combined with the sentence below. Writing a boolean does not satisfy it.
 guards:
-  admitted: 프로젝트 이름·자료 루트·접근 경계와 작업 목적·기준·위임·역할·입력 참조가 유효하고 현재 snapshot이 일치한다. 필수 독립 판단에는 실제 판단 경계도 필요하다. 계획 효과에 필요한 capability를 현재 runtime에서 관찰해 runtime_observations에 기록했고 없는 capability는 runtime.missing으로 처리했다. 이어받은 작업이면 recovery.checkpoint와 Git 상태 대조 결과가 기록됐다.
-  plan_current: plan의 식별·범위·기준·효과·위험·유한 복구 한도를 자기검토했으며 변경 대상에 적용 가능하다. context.applicability의 bounded check를 수행해 적용 의무를 plan/criteria/manifest에 반영하고 제외 이유·미해결을 남겼다. 미해결 의무에 의존하는 범위의 계획 완전성은 확정하지 않으며 그 범위에는 이 guard가 성립하지 않는다. 독립 범위만 진행하려면 기존 범위/계획 변경 계약으로 명시적으로 좁힌다. scope.children이 있으면 packet_semantics.coverage에 따라 plan.coverage_matrix의 선언 scope 모든 단위가 행을 갖고 모든 행이 처분과 필수 field를 가지며 owned 행의 owner_task가 children으로 해결된다. 이 Packet이 어떤 parent matrix의 owner_task이면 그 행이 모두 자기 현재 criterion으로 refine됐거나 반환 사유와 함께 unresolved로 기록됐다. 미처분·미해결 행은 위의 미해결 의무와 같다. scope.write가 봉인 경로나 그 상위 디렉터리와 겹치지 않는다. 새 evidence 출력이 있으면 evidence_manifest.root가 이 Task의 evidence namespace(layout.evidence_root 아래 Task ID)를 가리키며 다른 Task의 evidence 경로에 출력하지 않는다.
-  gate_satisfied: policies.bootstrap.baseline의 최초 요구 기록 예외만 적용한 뒤 실제 영향에 맞는 baseline/추가 gate가 없거나 현재 plan.identity에 결합된 인간 승인과 위임 근거가 있다.
-  candidate_ready: candidate.id와 비어 있지 않은 산출물 manifest 판본 집합 및 생성/수정 맥락을 실제로 식별했다.
-  evidence_current: verification.verdict가 pass이며 모든 필수 criteria를 현재 후보에 결합된 available/pass 근거가 덮고 미해결 모순/실패가 없다. context.applicability에서 발견한 적용 의무도 포함하며 의존 범위에 미해결 의무가 있으면 성립하지 않는다. 재사용 근거는 영향 분석으로 적용성이 명시됐다.
-  independent_satisfied: 검증 단계에 필요한 독립 검토가 적격 분리 맥락에서 이루어졌고 분리 근거가 있다. 인수자 독립성은 뒤의 accepted_current에서 따로 확인한다. baseline/프로젝트/작업 요구를 합집합으로 판단한다. false로 baseline을 면제하지 않으며 미요구이면 생략 이유를 verification에 둔다. 분리 근거는 runtime.capabilities.spawn_independent_context에 맞는 실제 수단(fresh context·bounded input·producer reasoning 배제)의 관찰이며 runtime 차이·fork·resume은 근거가 아니다.
-  parent_reconciled: scope.children이 없거나 모든 필요한 하위 인수·후보·연결 근거와 상위 결합 영향/잔여 의무를 확인했다. Coverage Matrix가 있으면 현재 판본의 검사 evidence가 결합돼 있고 미처분·unresolved 행이 없다. owned 행은 모든 owner_task의 현재 criterion으로 owner_criterion이 해결되고 그 child가 ACCEPTED 이상이다. deferred의 to가 해결되며 children 밖이면 승인 decision이 있다. excluded의 decision이 승인됐다. 모든 행의 drift가 ok이거나 재확인됐다. informative·분할 행의 표본 확인을 acceptance.basis에 남겼다.
-  accepted_current: 현재 후보·범위·근거에 대한 권한 있는 acceptance 결정이 있고 policies.acceptance에 따라 acceptance.actor.id가 candidate.producers의 모든 actor.id와 다르며 실제 actor도 구분된다. 역할/context 변경은 면제가 아니다. 필요 인간 조건과 추가 bounded-context 독립성도 충족됐다. 적격 비producer reviewer는 같은 candidate의 acceptance까지 수행할 수 있다.
-  delivery_current: delivery가 현재 인수 대상과 같거나 허용된 변경분/적용성을 설명하며 지정 전달 의무가 완료됐다.
-  settled: 진행/불명확 실행이 없고 미해결 차단 의무가 없다. 잔여 위험과 후속 소유자를 인계했으며 다음 작업을 자동 시작하지 않는다. 잔여 위험은 packet_semantics.residual 구조로 소유자와 후속 조건을 가져야 인계로 인정된다. 종료하는 이 Task 자신을 owner로 둘 수 없다. 봉인 evidence가 이 Task에서 수정되지 않았고 policies.closeout_freshness의 index 의무를 처리했다. evidence_manifest가 있으면 authoritative 항목이 manifest로 해결된다.
-  recoverable: 실행/효과를 대조했고 복귀 후 필요한 새 시도에 남은 한도·권한·필수 격리가 충분하다. 추가 실행이 없으면 한도 소진만으로 기존 적격 판정을 무효화하지 않는다. 사용자 중단이면 새 지시 전 복귀하지 않는다.
+  admitted: The project name, material roots, access boundaries, and the work objective, criteria, delegation, role, and input references are valid, and the current snapshot matches. Required independent judgment also needs an actual judgment boundary. Capabilities needed for plan effects have been observed on the current runtime and recorded in runtime_observations, and missing capabilities were handled via runtime.missing. For inherited work, the comparison result against recovery.checkpoint and Git state has been recorded.
+  plan_current: The plan's identity, scope, criteria, effects, risks, and finite recovery limits have been self-reviewed and are applicable to the change targets. The bounded check of context.applicability has been performed, applicable obligations reflected in plan/criteria/manifest, and exclusion reasons and unresolved items left behind. Plan completeness for scopes depending on unresolved obligations is not asserted, and this guard does not hold for that scope. Proceeding with only an independent subset must explicitly narrow the existing scope/plan under the scope/plan change contract. If scope.children exist, per packet_semantics.coverage every declared scope unit of plan.coverage_matrix has a row, every row has dispositions and mandatory fields, and owned rows' owner_task resolves to children. If this Packet is an owner_task in some parent matrix, each such row has been refined into its own current criteria or recorded as unresolved with a return reason. Undispositioned and unresolved rows are like the unresolved obligations above. scope.write does not overlap sealed paths or their parent directories. If there is new evidence output, evidence_manifest.root points to this Task's evidence namespace (Task ID under layout.evidence_root), and output does not go into other Tasks' evidence paths.
+  gate_satisfied: After applying only the first-requirement-recording exception of policies.bootstrap.baseline, either there is no baseline/additional gate matching the actual impact, or there is human approval bound to the current plan.identity and delegation grounds.
+  candidate_ready: The candidate.id, a non-empty set of artifact manifest revisions, and the creation/modification context have actually been identified.
+  evidence_current: verification.verdict is pass, all mandatory criteria are covered by available/pass evidence bound to the current candidate, and there are no unresolved contradictions/failures. This includes applicable obligations found via context.applicability; it does not hold if a dependent scope has unresolved obligations. Reused evidence has had its applicability stated through impact analysis.
+  independent_satisfied: Independent review required for the verification step occurred in a qualified separated context with grounds for separation. Acceptor independence is checked separately in accepted_current below. Judge the union of baseline/project/task requirements. Do not waive the baseline with false; if not required, leave the omission reason in verification. Grounds for separation are observations of the actual means matching runtime.capabilities.spawn_independent_context (fresh context·bounded input·exclusion of producer reasoning); runtime differences, forks, and resumes are not grounds.
+  parent_reconciled: scope.children are absent, or all required child acceptances, candidates, and linking evidence, and the parent's combined impact/residual obligations, have been confirmed. If there is a Coverage Matrix, the current revision's check evidence is attached and there are no undispositioned or unresolved rows. Owned rows have owner_criterion resolved to all owner_tasks' current criteria and each child is ACCEPTED or above. deferred rows' to resolves; if outside children, there is an approved decision. excluded rows' decisions are approved. All rows' drift is ok or reconfirmed. Sample checks of informative and split rows are left in acceptance.basis.
+  accepted_current: There is an authoritative acceptance decision for the current candidate, scope, and evidence; per policies.acceptance, acceptance.actor.id differs from every actor.id in candidate.producers, and the actual actors are also distinct. Role/context changes are not waivers. Required human conditions and additional bounded-context independence are also satisfied. A qualified non-producer reviewer may perform acceptance of the same candidate.
+  delivery_current: Delivery matches the current accepted target or explains the permitted change set/applicability, and the designated delivery obligations are complete.
+  settled: There is no in-progress or unclear execution and no unresolved blocking obligations. Residual risks and follow-up owners have been handed off, and the next work is not automatically started. A residual risk must have the packet_semantics.residual structure with owner and follow-up condition to count as a handoff. The closing Task itself cannot be its own owner. Sealed evidence has not been modified by this Task, and the index obligation of policies.closeout_freshness has been handled. If evidence_manifest exists, its authoritative items resolve through the manifest.
+  recoverable: Execution/effects have been reconciled, and for necessary new attempts after return, the remaining limits, authority, and required isolation are sufficient. With no additional executions, limit exhaustion alone does not invalidate existing qualified verdicts. On user interruption, do not resume before new instructions.
 
-# 모든 노드는 authority와 context 계약을 적용한다. graph별 상태는 v1에서 추가하지 않는다.
+# Every node applies the authority and context contracts. Per-graph states are not added in v1.
 graphs:
   standard-change:
     entry: admit
@@ -184,7 +184,7 @@ graphs:
         complete_when: [admitted]
         entry_states: [OPEN]
         next: [plan, execute, verify]
-        skip: 기존 적용 가능한 계획은 plan을, 변경 없이 식별된 후보는 execute를 생략할 수 있다. 목적지 guard는 모두 유지한다.
+        skip: An existing applicable plan may skip plan, and an already-identified candidate without changes may skip execute. All destination guards are retained.
       plan:
         entry_states: [OPEN]
         requires: [admitted]
@@ -207,7 +207,7 @@ graphs:
         complete_when: [evidence_current, independent_satisfied]
         sets: VERIFIED
         next: [accept]
-        reuse: 이미 현재 후보에 적용 가능한 근거가 있으면 재실행하지 않고 적용성을 대조한다.
+        reuse: If evidence already applicable to the current candidate exists, do not rerun; compare applicability.
       accept:
         entry_states: [VERIFIED]
         roles: [coordinator, reviewer]
@@ -224,7 +224,7 @@ graphs:
         complete_when: [delivery_current, settled]
         sets: CLOSED
         next: []
-        note: policies.git_closeout 조건에 맞는 Git 작업은 그 절차를 기본 적용한다. 그 외에는 기존 delivery 의무를 따른다. 전달이 불필요하면 이유를 적는다. steward는 integrate 권한이 없다.
+        note: Git work matching the policies.git_closeout conditions applies that procedure by default. Otherwise follow the existing delivery obligations. If delivery is unnecessary, write the reason. The steward has no integrate authority.
       recover:
         entry_states: [OPEN, VERIFIED, ACCEPTED]
         roles: [coordinator, planner]
@@ -234,145 +234,145 @@ graphs:
         next: [admit, plan, execute, verify, accept, close]
     interruption:
       to: recover
-      note: 실패·중단 시 현재 노드를 resume_node에 보존하고 recover로 간다. 원결과·소비·현재 lifecycle은 보존하고 영향받은 claim만 OPEN으로 철회한다.
-    transition_rule: 현재 complete_when을 확인해 sets를 적용한 뒤 next와 목적지 entry_states/requires를 확인한다. 중단 전이는 complete_when 실패 중에도 가능하지만 제품 효과는 허용하지 않는다.
-    call_rule: workflow.node는 상위노드/subgraph/step 경로로 현재 호출을 식별한다. calls에 열거된 subgraph의 roles와 steps만 사용하고 종료 후 상위로 복귀한다. 상위 allow가 호출 권한의 상한이며 역할 변경은 명시적으로 기록한다.
-    preparation: admit의 불완전 Packet 준비는 현재 사용자가 위임한 설정/자기 기록 범위 안에서만 허용한다. policies.bootstrap 조건이면 현재 요청으로 설정/Packet을 채워 admitted를 충족하고 정본 문서 쓰기는 execute에서 수행한다. 비어 있는 예시는 제품 효과의 권한이 아니다. requires가 실패하면 해당 노드의 효과를 실행하지 않는다.
-    reopening: CLOSED 기록은 자동 재개하지 않는다. 새 사용자 작업으로 연결한다. recover의 복귀도 목적지 guard와 lifecycle 조건을 생략하지 않는다.
+      note: On failure or interruption, preserve the current node in resume_node and go to recover. Preserve original outcomes, consumption, and the current lifecycle, and retract only affected claims to OPEN.
+    transition_rule: Check the current complete_when, apply sets, then check next and the destination entry_states/requires. Interruption transitions are possible even during complete_when failure, but product effects are not permitted.
+    call_rule: workflow.node identifies the current call as a parent-node/subgraph/step path. Use only the roles and steps of subgraphs enumerated in calls, and return to the parent after finishing. The parent allow is the upper bound of call authority, and role changes are recorded explicitly.
+    preparation: Preparation of an incomplete Packet at admit is allowed only within the configuration/self-record scope the current user delegated. If the policies.bootstrap conditions hold, fill the configuration/Packet from the current request to satisfy admitted, and canonical document writes are performed in execute. Empty examples are not authority for product effects. If requires fail, do not run that node's effects.
+    reopening: CLOSED records are not automatically reopened. Link them to new user work. recover's return also does not skip destination guards and lifecycle conditions.
 
 subgraphs:
   verification:
-    when: 검증 의무가 있고 현재 적용 가능한 근거가 부족하다.
+    when: There is a verification obligation and currently applicable evidence is insufficient.
     roles: [verifier]
     allow: [read, record, verify]
     steps: [select_obligations, observe, assess_applicability]
-    input: criteria·candidate·허용 검사/자료·관련 음성/교차 조건과 context.applicability의 점검 결과. select_obligations에서 현재 scope/정본 판본에 대한 적용성과 누락/미해결을 대조하며 유효한 기존 점검은 재사용한다.
-    output: 기준별 원근거·대상·판정·미검증 범위; 전체 verification.verdict
-    failure: 제품 위반은 fail, 준비/관찰 부족은 inconclusive 또는 not_run으로 보존한다. recovery로 필요한 범위만 넘긴다.
+    input: Criteria·candidate·permitted checks/materials·related negative/cross conditions, and the context.applicability check results. In select_obligations, compare applicability and gaps/unresolved items against the current scope/canonical revision, reusing valid existing checks.
+    output: Per-criterion original basis·target·verdict·unverified scope; the overall verification.verdict
+    failure: Preserve product violations as fail, and insufficient preparation/observation as inconclusive or not_run. Pass only the necessary scope to recovery.
   independent-review:
-    when: policies.independence_default 또는 프로젝트/작업의 추가 독립성 요구에 해당한다.
+    when: policies.independence_default applies, or the project/task requires additional independence.
     roles: [reviewer]
     allow: [read, record, review]
     steps: [bound_context, judge, record]
-    input: 현재 후보·기준·필요 원자료/실제 결과와 검토 criterion이 소유한 Coverage Matrix 행의 정본 전문(현재 판본에서 excerpt로 찾아 조립); 생성자 자기점수/설득·다른 시도 결론은 초기 맥락에서 제외. 맥락은 runtime.capabilities.spawn_independent_context의 수단으로 만들고 사용한 수단과 입력 목록을 independence에 기록한다. 다른 runtime의 reviewer도 같은 입력 규칙을 따른다
-    output: decisions의 independent_review와 independence의 분리 방법·근거
-    failure: 생성/수정 맥락 그대로의 자기평가는 불가하다. 실제 맥락 분리가 불가능하면 상향 판단하고 충족으로 기록하지 않는다.
+    input: The current candidate·criteria·needed original materials/actual results, and the canonical text of Coverage Matrix rows owned by the review criteria (located as excerpts in the current revision and assembled); the creator's self-scores/persuasion and other attempts' conclusions are excluded from the initial context. Create the context by the means of runtime.capabilities.spawn_independent_context, and record the means used and input list in independence. Reviewers on other runtimes follow the same input rules.
+    output: The independent_review entry in decisions, and the separation method·grounds in independence
+    failure: Self-evaluation within the creation/modification context itself is impossible. If actual context separation is impossible, escalate and do not record it as satisfied.
   human-gate:
-    when: baseline tag·프로젝트 추가 tag 또는 기존 위임 밖의 범위/기준/권한 변경이다. policies.bootstrap.baseline의 최초 사용자 requirement 기록은 canonical_requirement 변경에서 제외한다.
+    when: A baseline tag, project-added tag, or a scope/criteria/authority change beyond the existing delegation. The first user requirement recording under policies.bootstrap.baseline is excluded from canonical_requirement changes.
     roles: [coordinator, planner]
     allow: [read, record, plan]
     steps: [prepare_brief, await_human, bind_decision]
-    input: plan.identity·변경/이유/인간 확인 사항/잔여 위험
-    output: 실제 인간 응답을 위치/문맥과 함께 decisions.human_gate에 기록
-    failure: 거절/미확보이면 해당 변경은 미실행이다. 계획이 달라지면 승인 적용성을 다시 판단한다.
+    input: plan.identity·the change/reasons/items for human confirmation/residual risks
+    output: Record the actual human response with location/context in decisions.human_gate
+    failure: On rejection or missing response, the change is not executed. If the plan changes, re-judge the approval's applicability.
     projections: [ELI5, technical_walkthrough, diff_walkthrough, evidence_walkthrough, approving_scope]
-    note: 질문은 policies.decision_questions를 따른다. 설명 투영은 계획·기준을 바꾸지 않는다. 필요한 원문이 바뀌면 새 plan.identity로 취급한다.
+    note: Questions follow policies.decision_questions. Explanation projections do not change the plan or criteria. If the required original text changes, treat it as a new plan.identity.
   recovery:
-    when: 실패·중단·효과 불명확·한도/권한/격리 부족
+    when: Failure, interruption, unclear effects, or insufficient limits/authority/isolation
     roles: [coordinator, planner]
     allow: [read, record, plan]
     steps: [reconcile_execution, bound_rework, resume_or_escalate]
-    input: 원결과·현재 후보·attempts·남은 한도·의존 범위
-    output: recovery.status/reason/resume_node와 이전 시도에 연결된 새 계획 또는 좁힌 인간 질문
-    failure: 비멱등 효과가 불명확하면 자동 중복 실행하지 않는다. 한도 소진·반복 미해결은 상향 판단한다.
-    note: recoverable을 충족해야 목적지 guard를 다시 확인해 복귀한다. 코드 수정은 execute에서만 한다.
+    input: Original outcomes·current candidate·attempts·remaining limits·dependent scope
+    output: recovery.status/reason/resume_node and a new plan linked to prior attempts, or a narrowed human question
+    failure: Do not automatically re-run non-idempotent effects whose outcome is unclear. Limit exhaustion and repeated non-resolution escalate.
+    note: recoverable must be satisfied, then destination guards are re-checked before returning. Code changes happen only in execute.
 
 context:
   relations: [references, governed_by, implements, verifies]
-  seed: 현재 역할·노드·Task Packet·인수 기준·관련 manifest. 분해 parent의 Coverage Matrix는 전체를 넣지 않고 child는 owner_task나 to가 자기인 행만 회수한다.
+  seed: The current role·node·Task Packet·acceptance criteria·relevant manifests. For a decomposing parent, do not include the whole Coverage Matrix; a child retrieves only rows whose owner_task or to is itself.
   retrieval: [id_metadata, summary_heading, excerpt, full_artifact]
-  evidence_retrieval: 다른 Task의 기록은 artifact_lifecycle.temperature 순서로 회수한다. CLOSED Task는 Packet의 objective·state·delivery와 evidence_manifest.authoritative만 기본으로 읽고, 필요할 때만 supporting, 마지막으로 이유를 남기고 raw를 읽는다. evidence_manifest가 없는 이전 Packet은 decisions·delivery·verification.evidence 요약을 authoritative로 취급하고 원 log·screenshot은 raw로 취급한다. 같은 판본의 회수 결과는 재사용한다.
+  evidence_retrieval: Other Tasks' records are retrieved in artifact_lifecycle.temperature order. For CLOSED Tasks, read the Packet's objective·state·delivery and evidence_manifest.authoritative by default, supporting only when needed, and raw last with a reason. Earlier Packets without an evidence_manifest treat the decisions·delivery·verification.evidence summaries as authoritative and original logs·screenshots as raw. Reuse retrieval results for the same revision.
   projection:
-    input: 프로젝트 정본의 명시적 ID/참조와 판본·선택 위치
-    output: Packet artifacts에 task-local 노드·edge·출처를 도출; 전역 저장은 불필요
-    selection: 계획의 산출물/근거 ID에서 직접 연결된 필요한 이웃을 우선 선택한다. plan/criteria 확정 전 context.applicability로 비연결 공통 의무도 대조하며 자료 선택과 edge 도출을 구분한다.
+    input: Explicit IDs/references of the project's canonical sources and revision/selection locations
+    output: Derive task-local nodes·edges·sources into Packet artifacts; no global store is needed
+    selection: From the plan's artifact/evidence IDs, prefer directly connected required neighbors. Before plan/criteria are finalized, also compare unconnected common obligations via context.applicability, keeping material selection and edge derivation distinct.
     constraints:
-      - edge는 해당 artifact.id/revision 및 links.source_selector가 가리키는 원본의 명시 참조에서만 만든다. 자연어 추론으로 type을 부여하지 않는다.
-      - 원본의 판본이 달라지면 맵을 다시 도출한다. unresolved는 기록하고 필요한 claim을 보류한다.
-      - 관계는 자료 회수 단서일 뿐 권한·실행 순서·검증 PASS를 부여하지 않는다.
-      - 자료는 이 프로젝트 안에서 해결한다. 맵에 외부 계약 개발 자료를 넣지 않는다.
-      - Artifact Graph 연결이나 task-local manifest 항목의 부재를 requirement·security·architecture constraint의 부재로 판단하지 않는다.
-      - Coverage Matrix 행을 edge로 바꾸지 않고 edge를 coverage 근거로 쓰지 않는다. 후보·근거·결정·전달·child의 provenance는 Packet typed field가 담당하며 relation을 추가하지 않는다.
+      - Edges are created only from explicit references in the original indicated by the corresponding artifact.id/revision and links.source_selector. Do not assign types by natural language inference.
+      - If the original's revision changes, re-derive the map. Record unresolved items and hold the necessary claims.
+      - Relations are material retrieval clues only; they grant no authority, execution order, or verification PASS.
+      - Resolve materials within this project. Do not put external contract development materials into the map.
+      - Do not infer the absence of an Artifact Graph link or task-local manifest item as the absence of a requirement, security, or architecture constraint.
+      - Do not convert Coverage Matrix rows into edges, and do not use edges as coverage grounds. Candidate, evidence, decision, delivery, and child provenance is carried by Packet typed fields; do not add relations.
   applicability:
-    when: plan/criteria와 검증 의무를 확정하기 전 현재 변경 유형·scope에 적용 가능한 project-wide governing 정본을 bounded check한다. 같은 scope/정본 판본의 유효한 기록은 재사용하고 변경 시 영향 범위만 다시 확인한다.
-    discovery: project.artifact_roots 안의 허가된 자료에서 현재 정본 목차/목록·ID·제목·짧은 적용 범위부터 확인한다. 기존 목록이 없거나 불충분하면 관련 경로·제목을 한정 탐색한다. 점검한 위치/판본·범위를 남기며 전체 history·전체 graph·모든 requirement 전문을 기본 회수하지 않는다.
-    selection: 프로젝트 공통 요구, 인증/인가, 소유권/접근 제어, 보안/개인정보, architecture, 데이터 무결성/저장 규칙 및 프로젝트가 지정한 의무를 현재 변경과 대조한다. 이는 탐색 예시이며 고정 taxonomy가 아니다. metadata/heading으로 무관함이 충분하면 멈추고 적용 가능성이 있는 자료의 관련 절, 정말 필요할 때만 전체 artifact를 읽는다.
-    record: plan.summary에 점검 범위·선택/제외 이유·unresolved를 간결히 남긴다. 실제 회수한 관련 자료는 artifacts와 plan.artifacts에 넣고 적용 의무는 criteria에 반영한다. 추정 적용성은 선택 이유이지 정본 edge가 아니며 명시 참조가 없으면 links를 추가하지 않는다.
-    unresolved: 적용 가능성이 높은 정본을 찾지 못하거나 접근 불가/적용성 불명이면 plan.summary와 의존 criteria에 unresolved 및 필요한 회수/판단을 남긴다. 없는 artifact 판본·edge·PASS 근거를 만들지 않는다. 해당 계획 완전성·검증 claim·VERIFIED는 보류하고 verification은 not_run 또는 inconclusive로 기록한다. 필요한 경우 기존 recovery로 차단 이유와 좁은 다음 행동을 남긴다.
-    authority: scope.read 밖 접근은 허용하지 않는다. 기존 의무의 회수/반영만으로 Human Gate를 추가하지 않으며 실제 requirement·architecture·security 등의 변경에 기존 gate를 적용한다. 불충분한 탐색을 무관함으로 처리하거나 사용자 승인만으로 미확보 근거를 PASS로 바꾸지 않는다.
-  telemetry: 상위 telemetry 절을 따른다.
+    when: Before plan/criteria and verification obligations are finalized, perform a bounded check of project-wide governing canonical sources applicable to the current change type·scope. Reuse valid records for the same scope/canonical revision, and on change re-check only the affected scope.
+    discovery: From permitted materials within project.artifact_roots, start from the current canonical index/list, IDs, titles, and short applicability. If no existing list exists or it is insufficient, do a bounded search of relevant paths and titles. Leave the checked locations/revisions/scope; do not retrieve full history, the full graph, or all requirement texts by default.
+    selection: Compare project common requirements, authentication/authorization, ownership/access control, security/privacy, architecture, data integrity/storage rules, and project-designated obligations against the current change. These are exploration examples, not a fixed taxonomy. If metadata/heading suffices to show irrelevance, stop; for materials with possible applicability, read the relevant sections, and the full artifact only when truly necessary.
+    record: Leave the checked scope, selection/exclusion reasons, and unresolved items concisely in plan.summary. Put actually retrieved relevant materials in artifacts and plan.artifacts, and reflect applicable obligations in criteria. Inferred applicability is a selection reason, not a canonical edge; do not add links without an explicit reference.
+    unresolved: If no highly applicable canonical source is found, or it is inaccessible or its applicability is unclear, leave unresolved and any needed retrieval/judgment in plan.summary and dependent criteria. Do not fabricate nonexistent artifact revisions, edges, or PASS evidence. Hold that plan's completeness claim, verification claim, and VERIFIED, and record verification as not_run or inconclusive. If needed, use the existing recovery to leave the blocking reason and a narrow next action.
+    authority: Do not permit access outside scope.read. Do not add a Human Gate merely for retrieving/reflecting existing obligations; apply existing gates to actual changes of requirements, architecture, security, and the like. Do not treat insufficient exploration as irrelevance, or turn unsecured evidence into PASS by user approval alone.
+  telemetry: Follow the parent telemetry section.
 
 artifact_lifecycle:
   classes:
-    canonical: 현재 normative authority(요구·결정·설계·검증 정본). 기본 retrieval 대상이며 변경은 정본 변경 계약을 따른다.
-    operational: 프로젝트 운영 계약·index·registry·설정. 제품 요구를 추가하지 않는다.
-    decision: 사용자 결정 기록과 Human Gate brief. 결정은 정본에 반영돼야 current가 된다.
-    task: task_root의 Task Packet.
-    evidence: Task의 검증·검토·인수·전달 근거. evidence_manifest의 authoritative·supporting이 여기에 속한다.
-    raw_evidence: 실행 log·screenshot·trace 등 원자료. evidence_manifest.raw 또는 layout.raw_patterns로 판정한다.
-    historical: 대체됐거나 동결된 이전 정본·계획. 현재 의미를 확인할 때 locator로 회수한다.
-  classification: class는 저장하지 않고 project.yaml layout 경로 선언, task_root, 각 Packet의 evidence_manifest와 artifacts.kind, 소유 Task 상태로 계산한다. 선언이 없으면 not_classified로 보고하며 추측으로 class를 정하지 않는다.
+    canonical: Current normative authority (canonical sources for requirements·decisions·design·verification). Default retrieval target; changes follow the canonical change contract.
+    operational: Project operating contracts, indexes, registries, and configuration. Adds no product requirements.
+    decision: User decision records and Human Gate briefs. A decision becomes current only once reflected in canonical sources.
+    task: Task Packets under task_root.
+    evidence: A Task's verification·review·acceptance·delivery grounds. The evidence_manifest's authoritative·supporting belong here.
+    raw_evidence: Original materials such as execution logs·screenshots·traces. Judged by evidence_manifest.raw or layout.raw_patterns.
+    historical: Superseded or frozen earlier canonical sources and plans. Retrieved by locator when confirming current meaning.
+  classification: The class is computed, not stored, from project.yaml layout path declarations, task_root, each Packet's evidence_manifest and artifacts.kind, and the owning Task's state. If undeclared, report not_classified; do not assign classes by guesswork.
   temperature:
-    hot: 활성 작업의 기본 seed·retrieval 대상. 현재 canonical·operational, 활성 Packet과 그 evidence.
-    warm: locator로 필요할 때 회수한다. CLOSED Task의 Packet 요약·authoritative evidence, decision.
-    cold: 감사·provenance 확인 때만 이유를 남기고 회수한다. CLOSED Task의 supporting·raw, historical.
+    hot: Default seed·retrieval target of active work. Current canonical·operational, active Packets and their evidence.
+    warm: Retrieved by locator when needed. CLOSED Tasks' Packet summaries·authoritative evidence, and decisions.
+    cold: Retrieved only for audits or provenance checks, with a reason. CLOSED Tasks' supporting·raw, and historical.
   evidence_tiers:
-    authoritative: 인수 판단이 직접 기댄 기록. candidate manifest·independent review·acceptance·production receipt·delivery 기록.
-    supporting: authoritative를 설명·재현하는 요약. regression summary·focused analysis·대조표.
-    raw: 원 실행 출력. log·screenshot·trace·dump.
-  sealed: 소유 Task가 CLOSED인 Packet과 그 evidence_manifest.root·authoritative·supporting·raw 경로, 이전 Packet에서는 CLOSED Task의 artifacts 중 kind evidence 경로, 그리고 layout.sealed에 선언한 경로는 봉인이다. evidence 경로의 봉인 추론은 task_root·layout.evidence_root·layout.sealed·그 Task의 evidence_manifest.root 안으로 한정한다. 제품 파일을 evidence로 기록했다고 그 파일이 봉인되지는 않는다. close 노드에서 ACCEPTED로 남은 이전 snapshot Task는 project health에서 활성으로 보지 않지만 봉인도 아니며, 필요하면 layout.sealed로 선언한다. 봉인 bytes는 수정·삭제·덮어쓰기하지 않고 봉인 namespace에 새 출력을 만들지 않는다. 봉인 여부는 변경 전 판본(commit된 HEAD 등) 기준으로 판정하며 working tree에서 Packet을 다시 열거나 manifest를 지워 봉인을 풀 수 없다. 재실행은 새 Task evidence namespace를 쓰고 정정은 새 기록이나 superseding 기록으로 덧붙인다. relocation ledger의 move는 bytes를 바꾸지 않으므로 허용되며 옮겨진 위치도 봉인이다. 봉인 namespace로 다른 파일을 옮겨 오는 것도 새 출력이다.
+    authoritative: Records on which acceptance judgment directly relied. Candidate manifests·independent reviews·acceptance·production receipts·delivery records.
+    supporting: Summaries explaining or reproducing authoritative records. Regression summaries·focused analyses·comparison tables.
+    raw: Original execution output. Logs·screenshots·traces·dumps.
+  sealed: Packets whose owning Task is CLOSED and their evidence_manifest.root·authoritative·supporting·raw paths, kind evidence artifact paths of CLOSED Tasks in earlier Packets, and paths declared in layout.sealed are sealed. Sealing inference for evidence paths is limited to within task_root·layout.evidence_root·layout.sealed·that Task's evidence_manifest.root. Recording a product file as evidence does not seal that file. An earlier-snapshot Task left ACCEPTED at the close node is not treated as active by project health but is not sealed either; declare it in layout.sealed if needed. Do not modify, delete, or overwrite sealed bytes, and do not create new output in a sealed namespace. Sealed status is judged against the pre-change revision (e.g., committed HEAD); reopening the Packet or deleting the manifest in the working tree cannot unseal it. Reruns write a new Task evidence namespace, and corrections are appended as new or superseding records. Relocation ledger moves do not change bytes and are permitted; the moved location is also sealed. Moving other files into a sealed namespace is also new output.
   relocation:
-    ledger: layout.relocation_ledger의 append-only 기록으로만 artifact를 옮긴다. 이미 기록된 항목은 바꾸거나 지우지 않으며 한 번 채택한 ledger 파일 자체를 지우거나 옮기지 않는다. 역사 Packet의 locator는 고치지 않고 이전 경로 → ledger → 새 경로로 해석한다.
-    identity: 각 move는 이동 전 판본(commit된 from)의 content identity(git-blob 또는 디렉터리 git-tree)를 기록하며 새 경로의 현재 bytes가 그 identity와 같아야 한다. 이동 전 identity를 확인할 수 없는 새 항목은 미평가다. 같으면 selector 의미가 보존된다. 내용이 바뀌면 relocation이 아니라 새 artifact 또는 새 판본이다. 이동이 이어지면 각 단계의 identity가 같아야 하고 chain 끝의 현재 bytes도 그 identity여야 한다. 이동된 디렉터리의 일부를 다시 옮겨 identity를 증명할 수 없으면 그 연결은 미평가이며 정상 이동으로 주장하지 않는다.
-    resolution: 해석은 from이 정확히 같거나 디렉터리 from의 하위 경로인 항목을 따라가며 최대 16단으로 제한한다. cycle·누락 target·identity 불일치·같은 from의 중복은 결함이다. ledger가 옮긴 옛 locator는 옛 경로에 새로 생긴 파일로 해석하지 않는다.
-    packets: task_root의 Task Packet은 relocation·retire하지 않는다. 역사 Packet은 그 자리에 남고 evidence와 문서만 옮긴다.
-    retire: 대체 없는 제거는 kind retire와 회수 위치(Git revision)를 기록하며 봉인 기록에는 허용하지 않는다. compaction을 이유로 evidence를 지우지 않는다.
-  layout_default: layout 선언이 없으면 evidence_root .harness/evidence, relocation_ledger .harness/relocations.yaml, delivery_ledger .harness/deliveries.jsonl을 권장 기본값으로 쓴다. 권장 문서 구조는 docs = 사람이 현재 프로젝트를 이해하는 current documentation, .harness = Task·evidence·provenance다. 프로젝트는 다른 구조를 선언할 수 있다.
+    ledger: Move artifacts only via the append-only record in layout.relocation_ledger. Do not modify or delete recorded entries, and do not delete or move an adopted ledger file itself. Do not fix historical Packets' locators; interpret them as old path → ledger → new path.
+    identity: Each move records the content identity (git-blob or directory git-tree) of the pre-move revision (the committed from), and the current bytes at the new path must equal that identity. A new entry whose pre-move identity cannot be verified is unevaluated. If equal, selector meaning is preserved. If content changed, it is a new artifact or new revision, not a relocation. For chained moves, each step's identity must match, and the current bytes at the end of the chain must be that identity. If part of a moved directory is moved again and identity cannot be proven, that link is unevaluated and must not be claimed as a normal move.
+    resolution: Interpretation follows entries whose from is exactly equal or a subpath of a directory from, limited to a maximum of 16 hops. Cycles, missing targets, identity mismatches, and duplicates of the same from are defects. Do not interpret an old locator the ledger moved as a newly created file at the old path.
+    packets: Task Packets under task_root are not relocated or retired. Historical Packets stay in place; only evidence and documents are moved.
+    retire: Removal without replacement records kind retire and a retrieval location (Git revision), and is not permitted for sealed records. Do not delete evidence citing compaction as the reason.
+  layout_default: Without a layout declaration, use evidence_root .harness/evidence, relocation_ledger .harness/relocations.yaml, and delivery_ledger .harness/deliveries.jsonl as recommended defaults. The recommended documentation structure is docs = current documentation for humans understanding the project now, and .harness = Task·evidence·provenance. Projects may declare a different structure.
 
 project_health:
-  purpose: Task-level 검사(validation_contract.companion)와 별도로 프로젝트 정보구조·provenance·인계의 신선도를 본다. 결과는 권한·인수·Human Gate 판단이 아니다.
+  purpose: Separately from Task-level checks (validation_contract.companion), inspects the freshness of the project's information structure, provenance, and handoffs. Results are not authority, acceptance, or Human Gate judgments.
   severities: [error, warning, info, not_checked]
-  error: 봉인 경로를 쓰기 범위로 가진 새 snapshot의 활성 Packet(relocation move 예외 제외), 봉인 bytes의 수정과 봉인 namespace의 새 출력, 봉인 기록(옮겨진 위치 포함)의 retire, relocation cycle·identity 불일치·누락 target, 새 snapshot Packet의 해석 불가 artifact 참조, 새 snapshot의 소유자 없는 residual, 공통 계약을 import하지 않는 runtime 진입 파일처럼 계약 위반이 확정적인 경우만 error다.
-  # 대표 검사. 도구는 같은 의미의 추가 info 신호(사본·크기·해석된 이동 등)를 낼 수 있다.
+  error: 'Only contract violations that are definitive are errors: an active Packet in a new snapshot whose write scope includes sealed paths (excluding the relocation move exception), modification of sealed bytes and new output in sealed namespaces, retirement of sealed records (including moved locations), relocation cycles·identity mismatches·missing targets, unresolvable artifact references in new snapshot Packets, ownerless residuals in new snapshots, and runtime entry files not importing the common contract.'
+  # Representative checks. Tools may emit additional info signals of the same meaning (copies, sizes, interpreted moves, etc.).
   checks: [packet_parse, index_current_closed_task, index_target_missing, index_version_mismatch, artifact_reference_unresolved, relocation_integrity, sealed_write_scope, sealed_modified, sealed_namespace_added, sealed_retired, residual_owner_closed, residual_owner_missing, residual_owner_unresolvable, residual_condition_elapsed, residual_disposition_dangling, residual_disposition_dangling_target, residual_inherited_dangling, raw_evidence_growth, raw_evidence_in_current_docs, concurrent_write_scope, verification_surface_unregistered, verification_surface_missing, coverage_owner_closed_unrefined, adapter_import_missing, adapter_duplicates_common_contract, adapter_size, instruction_override_present, instruction_size_limit, project_config_task_log]
-  legacy: 다른 snapshot의 Packet은 schema를 소급하지 않고 state·scope·residual·artifacts 구조만 읽는다. 그 결과는 warning 이하로 보고한다.
-  runner_registry: 프로젝트는 선택적으로 verification registry(layout.verification_registry)에 검증 surface ID·명령·tier·구성 경로·discovery 패턴·의도적 제외 사유를 선언한다. discovery로 찾은 surface가 등록·제외 어디에도 없으면 warning이다. 이것은 선언 inventory와 실제 실행 surface의 drift 신호이며 특정 test framework를 요구하지 않는다.
+  legacy: Packets from other snapshots are not retrofitted with the schema; only their state·scope·residual·artifacts structure is read. Results are reported at warning or below.
+  runner_registry: A project may optionally declare verification surface IDs·commands·tiers·configuration paths·discovery patterns·intentional exclusion reasons in a verification registry (layout.verification_registry). A surface found by discovery that appears in neither registrations nor exclusions is a warning. This is a drift signal between the declared inventory and actual execution surfaces, and does not require a specific test framework.
 
 telemetry:
-  principle: 측정·비교·경고를 우선하며 hard budget을 두지 않는다. 노출된 실제 값만 범위·단위와 기록하고 관찰하지 못한 값은 null이다. 추정하지 않는다.
-  packet: Task 종료 전 Packet telemetry에 wall_clock_seconds·model_invocations·reviewer_runs·human_questions·files_read·retrieval_bytes·candidate_iterations·review_rejects·production_gates·runtime_handoffs·tokens를 아는 범위에서 남긴다.
-  computed: evidence bytes·tier별 bytes·raw 비중·Packet 크기·runtime 전환 횟수는 저장소에서 결정적으로 계산할 수 있으므로 agent가 기록하지 않고 검사 도구나 수동 계산으로 얻는다.
+  principle: Prefer measurement, comparison, and warning; do not set hard budgets. Record only actually exposed values with range and unit, and leave unobserved values null. Do not estimate.
+  packet: Before Task closeout, leave wall_clock_seconds·model_invocations·reviewer_runs·human_questions·files_read·retrieval_bytes·candidate_iterations·review_rejects·production_gates·runtime_handoffs·tokens in Packet telemetry to the extent known.
+  computed: Evidence bytes, per-tier bytes, raw share, Packet size, and runtime transition counts are deterministically computable from the repository, so the agent does not record them; obtain them via check tools or manual computation.
 
 distribution:
-  identity: distribution.yaml의 content_id는 출하 당시 payload 경로와 바이트 해시의 결정적 식별자다. 자기 파일은 해시 대상에서 제외한다. 복사 후 project.yaml 설정/AGENTS 병합은 별도 로컬 변경이며 출하 manifest를 재작성하지 않는다.
-  boundary: 복사본 안의 현재 계약으로 실행 의미를 이해할 수 있어야 한다. 외부 개발 자료·역사·절대/상위 탈출 경로를 참조하지 않는다.
-  customization: project.yaml에서 자료 루트·역할 권한 축소·추가 gate·런타임 경계·layout·health 설정을 둔다. Core는 직접 덮어 고치지 않는다.
-  adapters: runtime 전용 진입 파일과 .harness/adapters 아래 runtime별 대응 파일은 배포 payload다. 프로젝트가 고친 adapter도 runtime.adapter_boundary를 지켜야 한다.
-  update: 명시적 작업·변경 비교·권한 확인 뒤 snapshot을 교체한다. 활성 Packet은 이전 식별을 유지하거나 영향/승인 대조 후 명시적으로 전환한다.
-  copy: 기존 파일과 충돌하면 자동 덮어쓰지 않는다. 프로젝트 설정과 활성 작업 기록은 새 기본값으로 덮지 않는다.
+  identity: distribution.yaml's content_id is a deterministic identifier of the payload paths and byte hashes at shipping time. Its own file is excluded from hashing. Post-copy project.yaml configuration/AGENTS merges are separate local changes and do not rewrite the shipping manifest.
+  boundary: The current contract within the copy must be sufficient to understand execution semantics. Do not reference external development materials, history, or absolute/parent-escape paths.
+  customization: In project.yaml, place material roots, role authority narrowing, additional gates, runtime boundaries, layout, and health configuration. Do not overwrite Core directly.
+  adapters: Runtime-specific entry files and per-runtime mapping files under .harness/adapters are the distribution payload. Even project-modified adapters must honor runtime.adapter_boundary.
+  update: Replace the snapshot after an explicit task, change comparison, and authority confirmation. Active Packets either keep the previous identity or transition explicitly after impact/approval comparison.
+  copy: On conflict with existing files, do not automatically overwrite. Do not overwrite project configuration and active work records with new defaults.
 
 validation_contract:
   implemented_by_export: [payload_allowlist, no_links_or_escape, no_source_locators, local_bundle_links, deterministic_identity]
   companion:
-    boundary: 결정적 검사 도구는 배포본 밖의 선택 도구다. guard 입력은 도구 실행이 아니라 아래 의미의 검사 evidence가 현재 판본에 결합돼 있는가다. 도구가 없으면 같은 규칙과 순서를 수동으로 수행하고 method manual과 수행 범위를 기록한다. 수동 열거 결과는 결정적 열거를 주장하지 않는다.
+    boundary: Deterministic check tools are optional tools outside the distribution. A guard's input is not tool execution but whether check evidence of the meaning below is bound to the current revision. Without tools, perform the same rules and order manually and record the method manual and the performed scope. Manual enumeration does not assert deterministic enumeration.
     stages: [VS0 syntax, VS1 schema_vocabulary, VS2 packet_artifact_child_links, VS3 coverage_matrix_integrity, VS4 source_drift, VS5 acceptance_deferral_residual_ownership, VS6 optional_advisory]
-    order: 앞 단계가 실패하면 뒤 단계의 완전성은 미평가다. VS1 실패 시 VS2 이후를, VS2 실패 시 포인터 해결을 미평가로 보고한다. coverage 완전성은 VS0부터 VS5까지 결함이 모두 없을 때만 주장한다.
-    evidence: 도구 식별·판본·method, parser와 YAML 판본, 검사한 Packet·matrix와 판본, 적용한 계약 snapshot, 단계별 결과와 미평가 이유, 행별 상태, 검사하지 않은 것(scope 충분성·분할 적정성·informative 판정·criterion의 의무 함의·관찰 충분성·인간 승인의 진정성)을 남긴다.
-    pass: 통과는 선언된 contract의 결정적 무결성 검사 통과만 뜻한다. 정확성·제품 인수·시각 품질·coverage의 의미적 충분성을 뜻하지 않으며 acceptance decision을 만들지 않는다.
-    snapshot: 각 Packet은 자기 harness_snapshot 계약으로 해석한다. 다른 snapshot의 Packet은 그 계약이 주어질 때만 검사하며 새 계약을 소급하지 않는다.
-    judgment: 확률적 판단 신호는 권한·결정·검사 결과가 아니며 이 검사 결과에 섞지 않는다.
-    projections: 선택 도구는 같은 결정적 규칙으로 next_action(packet_semantics.next_action의 projection), project_health, relocation 해석, evidence tier 계산을 낼 수 있다. 이 결과는 runtime과 무관하게 같아야 하는 경계의 계산이며 guard 충족·권한·인수가 아니다. 판단이 필요한 guard 부분은 requires_judgment로 따로 표시한다. 도구가 없으면 같은 규칙을 수동으로 적용하고 method manual을 기록한다.
+    order: If an earlier stage fails, later stages' completeness is unevaluated. On VS1 failure, report VS2 onward as unevaluated; on VS2 failure, pointer resolution is unevaluated. Coverage completeness is asserted only when VS0 through VS5 have no defects at all.
+    evidence: Leave the tool identity·revision·method, the parser and YAML revision, the checked Packets·matrices and revisions, the applied contract snapshot, per-stage results and unevaluated reasons, per-row statuses, and what was not checked (scope sufficiency, split appropriateness, informative classification, a criterion's obligation implication, observation sufficiency, authenticity of human approval).
+    pass: Passing means only that the declared contract's deterministic integrity checks passed. It does not mean correctness, product acceptance, visual quality, or semantic sufficiency of coverage, and it does not create an acceptance decision.
+    snapshot: Each Packet is interpreted under its own harness_snapshot contract. Packets from other snapshots are checked only when that contract is given, and the new contract is not retrofitted.
+    judgment: Probabilistic judgment signals are not authority, decisions, or check results, and are not mixed into these check results.
+    projections: Optional tools may produce next_action (the projection of packet_semantics.next_action), project_health, relocation interpretation, and evidence tier computation by the same deterministic rules. These results are boundary computations that must be runtime-independent, and are not guard satisfaction, authority, or acceptance. Guard parts requiring judgment are separately marked requires_judgment. Without tools, apply the same rules manually and record the method manual.
   deferred_semantic_checks:
-    - schemas 형식, role/node/subgraph/guard 참조, graph 전이의 유효성
-    - 역할 특화·노드·작업의 권한 확대/금지 경로
-    - 미해결 산출물 참조와 판본/적용성 누락
-    - 근거 없는 VERIFIED/ACCEPTED/CLOSED 및 인간 gate 우회
-    - 모든 acceptance의 producer actor 중복/재명명 우회 및 필수 독립 판단의 맥락 분리 근거 누락
-    - 전달 대상 변경에 따른 claim 재적용과 중단 후 중복 실행
-  limit: 형식·연결 검사는 진실한 인간 승인·의미적 정확성·OS 격리를 입증하지 못한다. 실제 원근거/런타임 대조가 필요하다.
+    - Schema formats, role/node/subgraph/guard references, and graph transition validity
+    - Authority expansion/forbidden paths of role specializations, nodes, and tasks
+    - Unresolved artifact references and missing revisions/applicability
+    - VERIFIED/ACCEPTED/CLOSED without evidence and human gate bypasses
+    - Producer actor duplication/renaming bypass in any acceptance, and missing context separation grounds for required independent judgment
+    - Claim re-application to changed delivery targets, and duplicate execution after interruption
+  limit: Format and linkage checks cannot prove genuine human approval, semantic correctness, or OS isolation. Actual comparison with original bases/runtimes is required.
 
-# JSON Schema draft-07의 공통 부분집합이다. 모든 $ref는 이 schema 내부에서 해결한다.
-# default는 실행 값이 아니다. 예시와 초기 미완료 값은 admit guard에서 보완해야 한다.
+# A common subset of JSON Schema draft-07. All $ref resolve within this schema.
+# defaults are not execution values. Examples and initial incomplete values must be completed at the admit guard.
 schemas:
   dialect: json-schema-draft-07
   document:
@@ -853,54 +853,54 @@ schemas:
           local: {$ref: '#/definitions/local'}
 
 packet_semantics:
-  schema_versions: contract_version 3의 Task Packet은 schema_version 3이다. 이전 snapshot의 Packet(schema_version 1·2)은 그 snapshot 계약으로만 해석하고 새 field를 요구하지 않는다. project.yaml은 schema_version 1 또는 2를 쓸 수 있으며 layout·health는 2에서 선택한다.
-  snapshot: harness_snapshot은 출하 content_id이며 실제 core.yaml은 그 파일 해시와 일치해야 한다. 로컬 설정/지침의 현재 판본과 의미적 호환성도 plan.artifacts에서 식별·대조한다. 설정 변경으로 이전 권한·계획이 자동 유효해지지 않는다.
-  incomplete: null과 빈 배열은 준비 상태를 표현한다. 형식 통과가 admit 통과는 아니다. 실제 위임·목적·기준·계획·경계를 채워야 실행할 수 있다.
+  schema_versions: A Task Packet at contract_version 3 is schema_version 3. Packets from earlier snapshots (schema_version 1·2) are interpreted only under their snapshot contract and are not required to have new fields. project.yaml may use schema_version 1 or 2, with layout·health optional at 2.
+  snapshot: harness_snapshot is the shipped content_id, and the actual core.yaml must match that file hash. Semantic compatibility with the current revision of local configuration/instructions is also identified and compared in plan.artifacts. Configuration changes do not automatically validate prior authority or plans.
+  incomplete: null and empty arrays express preparation states. Passing the schema is not passing admit. Execution requires filling in the actual delegation, objective, criteria, plan, and boundaries.
   next_action:
-    rule: workflow.node의 단계·guard와 현재 판정에서 다음 허용 행동을 도출한다. 별도 next_action 필드를 중복 관리하지 않는다. 같은 snapshot·Packet·Git 상태에서는 어느 runtime이 읽어도 아래 결정적 projection이 같아야 한다.
+    rule: Derive the next permitted action from the workflow.node's step·guards and the current verdicts. Do not maintain a separate next_action field redundantly. For the same snapshot·Packet·Git state, the deterministic projection below must be the same regardless of which runtime reads it.
     vocabulary: [none, recover, reconcile_checkpoint, complete_admission, plan, request_human_gate, execute, verify, independent_review, accept, deliver, settle_close]
-    order: (1) state CLOSED면 none. (2) recovery.status blocked면 recover. (3) Git 관찰이 recovery.checkpoint와 다르면(checkpoint 밖의 미커밋 변경, checkpoint에 있으나 사라진 변경, base 불일치) reconcile_checkpoint. 이 비교에서 Packet 파일 자신과 layout.delivery_ledger의 변경은 인계 기록 자체이므로 제외한다. checkpoint가 없으면 Packet 파일 밖의 미커밋 변경이 불일치다. (4) 노드별로 admit은 authorization·objective·criteria·scope.write·harness_snapshot 중 빈 값이 있으면 complete_admission, 아니면 plan. plan은 plan.identity나 summary가 없으면 plan, Human Gate가 필요하고 미충족이면 request_human_gate, 아니면 execute. execute는 Gate 미충족이면 request_human_gate, candidate가 없으면 execute, 있으면 verify. verify는 candidate가 없으면 execute, 필수 criteria 중 현재 candidate에 결합된 available·pass 근거가 없는 것이 있거나 현재 candidate에 결합된 available fail·inconclusive 근거가 있거나 verification.verdict가 pass가 아니면 verify, 독립 판단이 필요한데 현재 candidate에 대한 비producer independent_review pass가 없거나 같은 candidate의 rejected 독립 검토가 있으면 independent_review, 아니면 accept. accept는 state가 VERIFIED가 아니면 verify, 현재 candidate에 대한 비producer accepted가 없거나 같은 candidate의 rejected 판정이 있으면 accept, 있으면 close 노드의 판정을 따른다. close는 state가 ACCEPTED가 아니면 accept, delivery.required인데 receipt가 없으면 deliver, 아니면 settle_close. recover 노드는 recover.
-    gate: Human Gate 필요는 scope.risk_tags ∩ (policies.human_gate_tags ∪ project.extra_human_gate_tags)가 비어 있지 않은 것이다. 충족은 인간 actor·role human·verdict approved·subject = 현재 plan.identity인 human_gate decision이 있는 것이다. guards.gate_satisfied와 같이 Gate가 필요 없으면 충족(true)이다. 태그로 표현되지 않은 실제 고영향 판단은 requires_judgment로 남는다.
-    excluded_actors: acceptance에서 제외되는 actor는 candidate가 있으면 candidate.producers의 모든 actor.id다. candidate freeze 전에는 완료 단계가 있는 recovery.checkpoint.actor와 node가 execute인 workflow.actor를 잠정 producer로 제외한다. 이 목록은 최소 집합이며 실제로 candidate를 수정한 actor가 더 있으면 그 actor도 producer다.
-    projection: 결정적 projection은 state·node·graph·role base·effective allow·scope.write·deny·Gate 필요/충족·candidate id·acceptance에서 제외되는 producer actor 목록·미해결 residual·vocabulary 중 하나의 next action·blocked_by·requires_judgment를 포함한다. requires_judgment는 plan 자기검토 품질·applicability 충분성·근거 적용성·관찰 충분성처럼 결정적으로 계산하지 않는 guard 부분이다. projection은 guard 충족 판정이나 권한이 아니다.
-  paths: 프로젝트 루트 기준 정확한 파일/디렉터리 상대 경로다. 디렉터리는 그 아래만 포함하고 symlink의 실제 대상도 경계 안이어야 한다. glob·URL·절대/상위 탈출 경로는 허용하지 않는다.
-  manifest: 각 항목의 id는 Packet 안에서 유일하고 실제 프로젝트 자료의 회수 가능한 판본을 식별한다. 프로젝트 자료 경로는 artifact_roots, task_root 또는 project.yaml layout이 선언한 evidence_root·ledger·registry 경로 안에 둔다. AGENTS.md와 .harness의 계약/설정/배포 식별 파일은 내장 로컬 참조다. 이 경로 분류가 scope.read 밖의 접근을 허가하지는 않는다. 새 출력은 계획의 쓰기 범위로 선언하고 생성 후 manifest에 넣는다.
-  references: plan.artifacts·plan.coverage_matrix·candidate.artifacts·evidence.artifact·links.to·children와 Coverage Matrix의 scope artifact·owner_task·to는 manifest ID로 해결한다. subject는 현재 계획/후보 ID 또는 내부에 보존된 이전 식별로 해결한다. 무효·유실 근거는 상태 승격에 사용하지 않는다.
-  records: authorization·decision.basis·attempt.receipt·delivery.receipt는 프로젝트 내부 artifact ID 또는 Packet 안의 실제 발언/관찰과 회수 위치 설명이다. 없는 메시지 ID를 만들지 않는다.
-  actors: actor.id는 실제 실행/판단 주체의 안정된 식별자다. role/context와 독립적으로 동일성을 유지하며 producer를 누락하거나 이름만 바꿔 인수 제한을 우회하지 않는다. 적격 비producer가 없으면 acceptance를 보류하고 필요한 인수만 요청한다.
-  identity: plan.identity는 scope·criteria·계획·효과·위험의 고정 내용을 식별한다. candidate.id는 artifact ID/판본 집합을 식별한다. 내용 변경 뒤 같은 ID로 덮지 않는다.
-  plan_change: 계획 범위·기준·위험·효과를 바꾸면 새 식별과 인간 승인 적용성 판단이 필요하다. 동일한 기존 승인의 재사용도 구체 이유를 보존한다.
-  evidence: subject는 실행 당시 후보 ID다. 현재와 다르면 applicability에 두 후보의 차이·영향·재사용 가능한 기준 범위와 근거를 적는다. 원판정은 유지한다.
-  decisions: human_gate는 인간 actor/role=human과 plan.identity에 approved, independent_review는 reviewer와 candidate.id에 pass, acceptance는 candidate.producers의 어떤 actor도 아닌 주체(위임된 coordinator/reviewer 또는 인간)가 candidate.id에 내린 accepted만 성공이다. 비producer인 적격 reviewer의 인수를 재사용할 수 있으며 별도 acceptor를 더 요구하지 않는다. 그 밖의 기록(후보 freeze·전달 시도·요구 intake·관찰 등)은 kind record와 프로젝트가 정한 subkind로 남긴다. record의 verdict는 자유 텍스트이며 어떤 guard도 충족하지 않는다. guard-bearing kind를 record로 흉내 내지 않는다.
-  independence: acceptance는 항상 producer와 다른 실제 actor가 맡고 같은 모델 사용은 허용한다. 추가 독립 판단이 필요한 경우에는 bounded context의 실제 분리 근거도 필요하다. 역할 전환·새 ID·새 세션 이름만으로 다른 actor나 분리를 주장하지 않는다. 검토자가 수정하면 producers에 포함하고 다른 적격 actor가 인수한다.
-  children: children는 task artifact ID이며 각 하위 인수/후보를 회수한다. 상위 결합 영향과 잔여 의무 대조를 acceptance.basis에 남긴다.
-  residual: 잔여 위험은 risk·owner·condition 구조로 기록한다. owner는 후속을 맡는 Task ID·역할·사용자이고 condition은 재개·해소 조건이다. 문자열 잔여 위험은 기록으로 남을 수 있지만 settled의 인계로 인정되지 않는다. 필수 blocker를 단순 위험으로 옮겨 종료하지 않는다.
+    order: '(1) If state is CLOSED, none. (2) If recovery.status is blocked, recover. (3) If Git observation differs from recovery.checkpoint (uncommitted changes outside the checkpoint, changes in the checkpoint that disappeared, base mismatch), reconcile_checkpoint. In this comparison, changes to the Packet file itself and layout.delivery_ledger are excluded, being the handoff record itself. Without a checkpoint, uncommitted changes outside the Packet file are a mismatch. (4) Per node: admit is complete_admission if any of authorization·objective·criteria·scope.write·harness_snapshot is empty, else plan. plan is plan if plan.identity or summary is missing, request_human_gate if a Human Gate is required and unmet, else execute. execute is request_human_gate if the Gate is unmet, execute if there is no candidate, else verify. verify is execute if there is no candidate, verify if some mandatory criterion lacks available·pass evidence bound to the current candidate, or available fail·inconclusive evidence bound to the current candidate exists, or verification.verdict is not pass; independent_review if independent judgment is required but there is no non-producer independent_review pass for the current candidate, or a rejected independent review of the same candidate exists; else accept. accept is verify if state is not VERIFIED, accept if there is no non-producer accepted for the current candidate or a rejected verdict on the same candidate exists, else follow the close node''s verdict. close is accept if state is not ACCEPTED, deliver if delivery.required and there is no receipt, else settle_close. The recover node is recover.'
+    gate: A Human Gate is required when scope.risk_tags ∩ (policies.human_gate_tags ∪ project.extra_human_gate_tags) is non-empty. Satisfaction is the existence of a human_gate decision with a human actor·role human·verdict approved·subject = current plan.identity. As with guards.gate_satisfied, if no Gate is required it is satisfied (true). Actual high-impact judgments not expressed as tags remain requires_judgment.
+    excluded_actors: Actors excluded from acceptance are, if a candidate exists, all actor.ids in candidate.producers. Before candidate freeze, provisionally exclude the recovery.checkpoint.actor of a checkpoint with completed steps and the workflow.actor whose node is execute. This list is the minimal set; any actor who actually modified the candidate is also a producer.
+    projection: The deterministic projection includes state·node·graph·role base·effective allow·scope.write·deny·Gate required/satisfied·candidate id·the list of producer actors excluded from acceptance·unresolved residuals·one next action from the vocabulary·blocked_by·requires_judgment. requires_judgment covers guard parts not deterministically computable, such as plan self-review quality, applicability sufficiency, evidence applicability, and observation sufficiency. The projection is not a guard satisfaction verdict or authority.
+  paths: Exact file/directory paths relative to the project root. A directory includes only what is beneath it, and symlink real targets must also be within the boundary. globs, URLs, and absolute/parent-escape paths are not permitted.
+  manifest: Each entry's id is unique within the Packet and identifies a retrievable revision of actual project material. Project material paths live within artifact_roots, task_root, or the evidence_root·ledger·registry paths declared by project.yaml layout. The contract/configuration/distribution identity files in AGENTS.md and .harness are built-in local references. This path classification does not authorize access outside scope.read. New output is declared in the plan's write scope and entered into the manifest after creation.
+  references: plan.artifacts·plan.coverage_matrix·candidate.artifacts·evidence.artifact·links.to·children, and the Coverage Matrix's scope artifact·owner_task·to, resolve via manifest IDs. subject resolves to the current plan/candidate ID or an internally preserved earlier identity. Invalid or lost evidence is not used for state promotion.
+  records: authorization·decision.basis·attempt.receipt·delivery.receipt are project-internal artifact IDs, or descriptions of actual statements/observations within the Packet and their retrieval locations. Do not invent nonexistent message IDs.
+  actors: actor.id is a stable identifier of the actual executing/judging subject. It maintains identity independently of role/context, and does not bypass acceptance restrictions by omitting producers or merely renaming them. If no qualified non-producer exists, hold acceptance and request only the needed acceptance.
+  identity: plan.identity identifies the fixed content of scope·criteria·plan·effects·risks. candidate.id identifies a set of artifact IDs/revisions. Do not overwrite with the same ID after content changes.
+  plan_change: Changing plan scope, criteria, risks, or effects requires a new identity and an applicability judgment of human approval. Reuse of an identical existing approval also preserves the concrete reason.
+  evidence: subject is the candidate ID at execution time. If it differs from the current one, write in applicability the differences·impact between the two candidates and the reusable criteria scope and evidence. Preserve the original verdict.
+  decisions: human_gate succeeds only with a human actor/role=human approving plan.identity; independent_review succeeds only with a reviewer passing candidate.id; acceptance succeeds only with an accepted issued on candidate.id by a subject that is none of candidate.producers' actors (the delegated coordinator/reviewer or a human). The acceptance of a qualified non-producer reviewer may be reused, and no separate acceptor is additionally required. Other records (candidate freeze·delivery attempts·requirement intake·observations, etc.) are left as kind record with a project-defined subkind. A record's verdict is free text and satisfies no guard. Do not mimic guard-bearing kinds as record.
+  independence: Acceptance is always taken by an actual actor different from the producer; using the same model is allowed. When additional independent judgment is required, actual separation grounds of the bounded context are also needed. Do not claim a different actor or separation through role change, a new ID, or a new session name alone. If the reviewer modified, include them in producers and have a different qualified actor accept.
+  children: children are task artifact IDs, and each child acceptance/candidate is retrieved. Leave the parent combined impact and residual obligation comparison in acceptance.basis.
+  residual: Residual risks are recorded in the risk·owner·condition structure. The owner is the Task ID·role·user taking the follow-up, and condition is the resume/resolution condition. A string residual risk may remain as a record but is not recognized as settled's handoff. Do not move a mandatory blocker into a simple risk and close.
   residual_lifecycle:
-    fields: 선택 id는 Packet 안에서 유일하며 다른 Packet이 <task id>#<id>로 가리킨다. owner_kind는 human·task·role·future_task, owner_ref는 기계가 해석할 사용자·Task ID·역할 ID다. owner 문장은 사람용 설명이다. due는 날짜 조건이 있을 때만 쓴다. inherited_from은 이 residual이 이어받은 이전 residual이다.
-    owner: 종료하는 Task 자신을 owner로 두지 않는다. owner_kind task는 존재하는 Task를, future_task는 아직 없는 후속 작업의 이름과 생성 조건을 가리킨다.
-    dispositions: 종료된 Packet의 residual은 고치지 않는다. 후속 Packet이 delivery.residual_dispositions에 resolved(해소 근거)·superseded(대체 residual to)·transferred(새 owner의 residual to)·accepted(인간이 위험을 수용한 decision 근거)를 append하거나 새 residual의 inherited_from으로 이어받는다.
-    liveness: residual 상태는 저장하지 않고 계산한다. 어떤 disposition·inherited_from도 가리키지 않는 residual은 open이다. transferred·superseded 처분과 inherited_from은 존재하는 다른 residual에 결정적으로 연결될 때만 원 residual을 닫으며, 연결이 해결되지 않거나 순환해 위험을 실제로 이어받은 residual이 없으면 원 residual은 open이다. open residual의 owner Task가 CLOSED이거나 없거나, due가 지났거나, owner를 해석할 수 없으면 project health 신호다. 이전 snapshot의 자유문자열 owner는 해석 불가 정보로만 보고하고 소급 강제하지 않는다.
-  evidence_manifest: 선택 evidence_manifest는 이 Task의 evidence namespace root와 tier를 선언한다. authoritative·supporting은 artifacts manifest ID이고 raw는 root 안의 경로다. 같은 항목을 두 tier에 두지 않는다. 기본 retrieval과 봉인은 artifact_lifecycle을 따른다. Task가 CLOSED가 되면 manifest도 함께 봉인되며 당시 manifest를 바꾸지 않는다.
-  checkpoint: recovery.checkpoint는 중단·인계 지점의 최소 재개 상태다. actor, base(Git commit), uncommitted(그 시점 의도된 미커밋 변경 경로), completed·remaining 단계를 적는다. 재개 actor는 base·uncommitted를 실제 Git 상태와 대조하고 결과를 기록한 뒤 checkpoint를 갱신한다. 완료 단계를 다시 실행하지 않는다.
-  runtime_observations: append-only 기록이다. 각 항목은 관찰한 actor·runtime family·필요 capability 상태와 관찰 근거다. family가 바뀐 연속 항목 수가 runtime 인계 횟수다.
-  telemetry: Packet telemetry는 상위 telemetry 절의 고정 key만 쓴다. 관찰하지 못한 값은 null이다.
-  local: top-level과 plan의 local은 프로젝트 확장 기록이다. guard가 읽지 않으며 core field를 대신하지 않는다.
+    fields: The optional id is unique within the Packet, and other Packets reference it as <task id>#<id>. owner_kind is human·task·role·future_task, and owner_ref is a machine-interpretable user·Task ID·role ID. The owner sentence is a human-readable description. due is used only when there is a date condition. inherited_from is the earlier residual this one succeeded.
+    owner: Do not make the closing Task itself its own owner. owner_kind task points to an existing Task; future_task points to the name and creation condition of a not-yet-existing follow-up.
+    dispositions: Residuals of closed Packets are not modified. A successor Packet appends to delivery.residual_dispositions resolved (resolution basis)·superseded (replacing residual to)·transferred (residual to the new owner)·accepted (decision basis of a human accepting the risk), or succeeds via a new residual's inherited_from.
+    liveness: Residual state is not stored but computed. A residual pointed to by no disposition·inherited_from is open. transferred·superseded dispositions and inherited_from close the original residual only when deterministically linked to another existing residual; if the link is unresolved or cyclic so that no residual actually inherits the risk, the original residual is open. If an open residual's owner Task is CLOSED or missing, due has passed, or the owner cannot be interpreted, it is a project health signal. A free-string owner from an earlier snapshot is reported only as uninterpretable information and is not retroactively enforced.
+  evidence_manifest: The optional evidence_manifest declares this Task's evidence namespace root and tiers. authoritative·supporting are artifacts manifest IDs, and raw are paths within root. Do not place the same item in two tiers. Default retrieval and sealing follow artifact_lifecycle. When a Task becomes CLOSED, the manifest is sealed with it and is not modified afterwards.
+  checkpoint: recovery.checkpoint is the minimal resume state at the interruption/handoff point. Write the actor, base (Git commit), uncommitted (intended uncommitted change paths at that time), and the completed·remaining steps. The resuming actor compares base·uncommitted against the actual Git state, records the result, then updates the checkpoint. Do not re-run completed steps.
+  runtime_observations: An append-only record. Each entry is the observed actor·runtime family·required capability states and observational grounds. The count of consecutive entries with a changed family is the number of runtime handoffs.
+  telemetry: Packet telemetry uses only the fixed keys of the parent telemetry section. Unobserved values are null.
+  local: The top-level and plan local are project extension records. Guards do not read them, and they do not substitute for core fields.
   coverage:
-    applies: scope.children이 비어 있지 않은 분해 Packet은 plan.coverage_matrix로 project-local Coverage Matrix sidecar 하나를 가리킨다. matrix는 그 parent가 소유하며 중앙 registry가 아니다. 해당 manifest 항목은 kind plan과 정확한 path·revision(current 금지)을 가지며 matrix의 task는 parent id와 같다. routine 단일 Task에는 필요 없다.
-    scope: 닫힌 세계의 경계는 matrix scope 항목의 artifact(manifest ID)·revision·sections(heading 경로)·basis다. basis는 그 범위를 약속한 slice 정의 위치이며 필수다. 선언 section 옆에서 뺀 section은 omitted에 이유와 함께 적는다. 약속한 정본 normative section이 없으면 artifact null·빈 sections·basis 한 항목으로 이유를 남긴다. 정본을 읽었다는 사실, 문서 전체나 ID 범위 참조, manifest 등록은 처분이 아니다. list·table만 고르거나 acceptance 요약 section으로 본문을 대신하지 않는다. scope 축소는 plan_change다.
-    sections: sections의 각 항목은 heading 경로이며 수준은 ' > '로 구분한다. 각 수준은 정규화한 heading 텍스트 전체이거나 그 heading의 번호 접두(예를 들어 6 또는 6.1)와 일치해야 한다. 해결되지 않거나 여러 heading과 일치하는 경로는 scope 결함이다.
-    units: 선언 section(heading 줄부터 같은 수준 이하의 다음 heading 직전까지, 하위 heading 포함) 안의 table body row, 중첩 수준별 list item(자식 텍스트 제외), fenced code block의 비어 있지 않은 줄, blockquote 안의 문단, 그 밖의 문단이 각각 구조 단위다. heading 줄·HTML 주석·front matter는 단위가 아니다.
-    enumeration: 단위 열거는 결정적이며 행 집합을 판단으로 줄이지 않는다. 행 삭제·병합이나 판단에 의한 완전성 선언은 없다. 행을 늘리는 분할만 허용한다. 모델이나 판단 도구의 후보 제안은 matrix 밖에 두고 matrix에 직접 기록하지 않는다.
-    identity: 행은 Packet-local local_id(내용에서 도출하지 않고 바꾸지 않음), source.artifact, source.excerpt(위치), source.fingerprint(변경), 선택 source.hint(heading 경로와 서수)를 가진다. 정규화는 NFC, list marker와 들여쓰기 제거, table 셀의 ' | ' 연결, 링크의 표시 텍스트 유지, 강조 표식(** __ backtick *) 제거, 공백 정리 순서다. excerpt는 정규화 전문의 앞부분이며 20자에서 시작해 scope 안에서 유일해질 때까지 5자씩 늘린다. fingerprint는 정규화 전문 SHA-256 앞 16 hex에 sha256 접두를 붙인다. 정본의 명시 ID는 local_id에 쓰고 중요한 의무는 명시 ID로 승격할 수 있다.
-    split: 한 단위의 하위 의무 중 일부만 owner를 갖거나 owner Task가 다르면 분할한다. 분할 행은 같은 excerpt·fingerprint를 공유하고 part(정규화 전문의 부분 문자열)로 구분한다.
-    dispositions: owned는 현재 분해의 child가 구현·검증 책임을 진다. deferred는 의무를 유지한 채 to의 Task로 넘기며 reason·resume_when이 필요하고 to가 children 밖이면 decision이 필요하다. excluded는 의무이지만 현재 scope에서 적용하지 않는 것이며 reason과 decision이 필요하다. agent가 스스로 정본 의무를 제외하지 않는다. informative는 의무가 아닌 단위(설명·예시·근거·목차·metadata)이며 waiver가 아니고 인간 gate를 요구하지 않는다. informative 오분류는 누락을 숨기므로 parent 인수자가 표본 확인한다. decision은 parent decisions의 subject이며 approved human_gate여야 한다. disposition null은 미처분 skeleton 행이다.
-    ownership: Stage A(parent plan)에서 owned 행은 owner_task(children의 task ID 목록)를 가지며 owner_criterion은 null일 수 있다. Stage B(child plan)에서 owner_task에 있는 각 child는 owner_criterion(<task ID>#<criterion ID> 목록)을 자기 현재 criterion으로 채우거나 소유할 수 없는 행을 사유와 함께 parent에 반환한다. 반환 행은 parent 재처분 전까지 unresolved다. co-owned 행은 목록의 모든 Task가 criterion을 하나 이상 가져야 한다. 새 lifecycle 상태는 없다.
-    writes: Stage A 필드(scope·행 집합·disposition·owner_task·to·reason·resume_when·decision)는 parent plan 작성자만 쓴다. owner_criterion은 해당 child planner가 자기 Task가 owner_task에 있는 행에만 쓴다. child scope.write의 matrix 경로 위임이 그 권한의 전부다. child는 parent matrix를 자기 plan.artifacts에 넣는다.
-    identity_boundary: parent plan.identity는 scope와 Stage A 필드를 고정한다. owned와 deferred·excluded 사이 전환, owner_task 변경, scope 축소는 plan_change다. Stage B 기록과 처분을 바꾸지 않는 drift 재확인은 해결 기록이며 plan.identity를 바꾸지 않는다. guard는 manifest의 현재 matrix revision을 읽는다.
-    drift: 상태는 저장하지 않고 현재 source로 계산한다. excerpt가 scope 안 한 단위의 앞부분과 일치하고 fingerprint가 같으면 ok, 위치는 찾았지만 fingerprint가 다르면 suspect, 둘 이상과 일치하고 hint로도 풀리지 않으면 ambiguous, 일치가 없으면 missing이다. 어느 행도 찾지 않는 새 단위는 미처분이다. suspect는 실패 판정이 아니라 재확인 신호이며 재확인 전에는 현재 근거로 쓰지 않는다. 재확인은 처분을 검토한 뒤 excerpt·fingerprint·scope revision을 갱신하는 기록이다.
-    separation: Coverage Matrix는 선언 scope 안의 closed-world 기록이며 Artifact Graph가 아니다. matrix는 권한을 주지 않고 guard가 그 검사 evidence를 소비한다.
-    reviewer: 독립 reviewer는 coverage oracle이 아니다. orphan·포인터·drift는 matrix 검사가 맡고 owned 행의 실제 충족은 reviewer가 원문·criterion·후보·근거로 판단한다. 필수 reviewer 수는 늘지 않는다.
-  delivery_ledger: layout.delivery_ledger는 JSON Lines append-only 기록이다. 각 줄은 task·commit·push 결과·local/remote identity·clean 관찰·기록 actor를 가진다. 기존 줄을 고치지 않는다.
-  delivery: target은 동일하면 candidate.id, 다르면 실제 전달 판본/구성 목록을 식별하는 manifest ID다. receipt와 applicability로 인수 대상과 관계를 설명한다. 전달 불필요면 required=false의 이유를 적는다. 영향 변경이면 OPEN으로 돌아가 재검증/필요 재인수한다.
-  attempts: max_attempts는 시도 총수의 작업별 유한 상한이다. 계획에서 실행·검증/재작업 단위에 맞춰 정하며 기존 소비를 지우거나 자동 증액하지 않는다. 한 attempt는 계획에서 정한 의미 있는 실행/재작업 단위이며 모든 읽기 명령을 별도 세지 않는다. 시작 전에 기록하고 불명확한 소비도 한도에 포함한다. 불확실한 비멱등 효과를 다시 실행하지 않는다. 효과 없는 상태 확인(Packet·Git 읽기, next-action 파악, 결정적 계약 검사, capability 확인, 그 밖의 읽기 전용 확인)은 attempt가 아니며 기록 전에 할 수 있다. 파일 쓰기, test·검증 실행, 외부 효과 명령, 그 밖에 저장소·환경에 실질 효과를 주는 실행은 시작 전에 attempt를 기록한다. Task Packet에 기록을 쓰는 것 자체는 효과가 아니다. 기록 전에 실행한 효과를 나중에 발견하면 지우지 않고 늦은 기록임을 receipt에 밝히며 순서 위반은 그대로 남는다. 효과 없음이 분명하지 않은 실행(inline 코드·script·변환 명령 등)은 효과로 보고 attempt 뒤에 한다.
-  preservation: 이전 후보·근거·판정은 배열 또는 프로젝트 내부의 회수 가능한 불변 판본으로 보존한다. 현재 Packet의 요약만으로 유실 근거를 대체하지 않는다.
+    applies: A decomposing Packet with non-empty scope.children points via plan.coverage_matrix to a single project-local Coverage Matrix sidecar. The matrix is owned by that parent, not a central registry. The corresponding manifest entry has kind plan and an exact path·revision (current forbidden), and the matrix's task equals the parent id. Not needed for routine single Tasks.
+    scope: The closed-world boundary is the matrix scope entry's artifact (manifest ID)·revision·sections (heading paths)·basis. The basis is the location of the slice definition that promised that scope, and is mandatory. Sections set aside next to declared ones are written in omitted with reasons. If there is no promised canonical normative section, leave one entry with artifact null·empty sections·basis and the reason. The fact of having read the canonical source, whole-document or ID-range references, or manifest registration are not dispositions. Do not pick only lists·tables or substitute the body with an acceptance summary section. Scope narrowing is a plan_change.
+    sections: Each sections entry is a heading path, levels separated by ' > '. Each level must match either the full normalized heading text or the numbered prefix of that heading (e.g., 6 or 6.1). An unresolved path or one matching multiple headings is a scope defect.
+    units: Within a declared section (from the heading line to just before the next heading of the same or higher level, including sub-headings), table body rows, list items per nesting level (excluding child text), non-empty lines of fenced code blocks, paragraphs within blockquotes, and other paragraphs are each structural units. Heading lines, HTML comments, and front matter are not units.
+    enumeration: Unit enumeration is deterministic and does not reduce the row set by judgment. There is no row deletion or merging, and no completeness declared by judgment. Only splits that increase rows are permitted. Candidate proposals from models or judgment tools stay outside the matrix and are not written directly into it.
+    identity: A row has a Packet-local local_id (not derived from content, not changed), source.artifact, source.excerpt (location), source.fingerprint (change), and optional source.hint (heading path and ordinal). Normalization order is NFC, removal of list markers and indentation, joining table cells with ' | ', keeping link display text, removing emphasis markers (** __ backtick *), and whitespace cleanup. The excerpt is the head of the normalized text, starting at 20 chars and growing by 5 until unique within the scope. The fingerprint is the first 16 hex of the SHA-256 of the normalized text with a sha256 prefix. The canonical source's explicit IDs go into local_id, and important obligations may be promoted to explicit IDs.
+    split: Split when only some sub-obligations of a unit have owners, or the owner Tasks differ. Split rows share the same excerpt·fingerprint and are distinguished by part (a substring of the normalized text).
+    dispositions: owned means a child of the current decomposition bears implementation·verification responsibility. deferred passes the obligation, retained, to the Task in to, requires reason·resume_when, and needs a decision if to is outside children. excluded is an obligation not applied in the current scope, and requires reason and decision. An agent does not exclude canonical obligations on its own. informative is a non-obligation unit (explanations·examples·grounds·TOC·metadata), is not a waiver, and requires no human gate. Informative misclassification hides gaps, so the parent acceptor sample-checks it. decision is a subject of parent decisions and must be an approved human_gate. A null disposition is an undispositioned skeleton row.
+    ownership: In Stage A (parent plan), owned rows have owner_task (a list of children's task IDs), and owner_criterion may be null. In Stage B (child plan), each child in owner_task fills owner_criterion (a list of <task ID>#<criterion ID>) with its own current criteria, or returns rows it cannot own to the parent with a reason. Returned rows are unresolved until the parent re-dispositions them. Co-owned rows require every Task in the list to have at least one criterion. There are no new lifecycle states.
+    writes: Stage A fields (scope·row set·disposition·owner_task·to·reason·resume_when·decision) are written only by the parent plan author. owner_criterion is written only by the relevant child planner, only on rows whose owner_task includes that Task. Delegation of the matrix path in the child's scope.write is the entirety of that authority. The child puts the parent matrix in its plan.artifacts.
+    identity_boundary: The parent plan.identity fixes the scope and Stage A fields. Transitions between owned and deferred·excluded, owner_task changes, and scope narrowing are plan_changes. A drift reconfirmation that does not change Stage B records and dispositions is a resolution record and does not change plan.identity. The guard reads the manifest's current matrix revision.
+    drift: State is not stored but computed from the current source. If the excerpt matches the head of one unit in the scope and the fingerprint is equal, ok; if the location was found but the fingerprint differs, suspect; if it matches more than one and the hint does not resolve it, ambiguous; if there is no match, missing. A new unit matched by no row is undispositioned. suspect is not a failure verdict but a reconfirmation signal, and is not used as current evidence before reconfirmation. Reconfirmation is a record updating excerpt·fingerprint·scope revision after reviewing the disposition.
+    separation: The Coverage Matrix is a closed-world record within the declared scope, not an Artifact Graph. The matrix grants no authority; the guard consumes its check evidence.
+    reviewer: The independent reviewer is not a coverage oracle. Orphans·pointers·drift are the matrix check's responsibility; the reviewer judges actual fulfillment of owned rows from the original text·criteria·candidate·evidence. The required reviewer count does not grow.
+  delivery_ledger: layout.delivery_ledger is a JSON Lines append-only record. Each line carries the task·commit·push results·local/remote identity·clean observation·recording actor. Do not modify existing lines.
+  delivery: target is candidate.id when identical, otherwise a manifest ID identifying the actual delivered revisions/configuration list. receipt and applicability explain the accepted target and relationship. If delivery is unnecessary, write the reason in required=false. On impactful changes, return to OPEN and re-verify / re-accept as needed.
+  attempts: max_attempts is a per-task finite upper bound on the total number of attempts. Set it in the plan to fit execution·verification/rework units, and do not erase existing consumption or automatically raise it. One attempt is a meaningful execution/rework unit defined by the plan and does not count every read command separately. Record before starting, and include unclear consumption in the limit. Do not re-run uncertain non-idempotent effects. Effect-free state checks (Packet·Git reads, determining the next action, deterministic contract checks, capability checks, other read-only confirmations) are not attempts and may be done before recording. File writes, test·verification runs, external-effect commands, and other executions with real effects on the repository or environment record an attempt before starting. Writing a record to the Task Packet itself is not an effect. If an effect executed before recording is discovered later, do not erase it; disclose the late record in the receipt, and the order violation remains. Executions whose effect-freeness is not obvious (inline code·scripts·transformation commands, etc.) are treated as effects and come after an attempt.
+  preservation: Previous candidates, evidence, and verdicts are preserved as arrays or retrievable immutable revisions within the project. Do not substitute lost evidence with the current Packet's summary alone.

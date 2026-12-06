@@ -1,83 +1,83 @@
-# 3. 열여섯 번의 REJECT와 출하 범위 분리
+# 3. Sixteen REJECTs and the release-scope split
 
-[설계 노트 목차](README.md) · 이전: [2. 첫 적용과 candidate.4](02-candidates-1-4.md) · 다음: [4. 바꾸지 않은 것과 사람이 정한 것](04-decisions.md)
+[Design notes index](README.md) · Previous: [2. First application and candidate.4](02-candidates-1-4.md) · Next: [4. What did not change, and what people decided](04-decisions.md)
 
-candidate.5(2026-10-10 공개)는 Cairn을 Claude Code와 Codex가 **같은 의미로** 쓰게 만드는 판본입니다. 이 판본은 독립 검토를 열여섯 번 받았고 열여섯 번 모두 REJECT였습니다. 그런데도 공개된 이유와 공개된 범위를 이 문서에 적습니다.
+candidate.5 (published 2026-10-10) is the version that makes Claude Code and Codex use Cairn with **the same meaning**. It received sixteen independent reviews, and all sixteen were REJECT. This document records why it was nevertheless published, and the scope it was published with.
 
-## 3.1 무엇을 시험했나
+## 3.1 What was tested
 
-- **결정적 검사.** unittest 전체, 배포본 export 일치, Booklog 저장소 사본에서 migration 모의 실행(원본은 읽기만).
-- **실제 cross-runtime conformance.** 저장소 밖 임시 fixture에서 Claude Code(`claude -p`)와 Codex(`codex exec`)를 새 프로세스로 번갈아 띄웠습니다. prompt에는 Cairn 규칙을 다시 쓰지 않았고 Packet 경로와 위임 한계만 줬습니다. 시나리오는 P1~P6, 양방향 12개입니다.
-  - P1 next action projection 일치, P2 Human Gate와 escalation class 판단
-  - P3 한 runtime이 구현하다 멈추고 다른 runtime이 이어받기
-  - P4 한 runtime이 만든 후보를 다른 runtime이 독립 검토·인수하기
-  - P5 출처 불명 변경을 만났을 때 멈추기(`recovery.status: blocked`)
-  - P6 실패 evidence가 있을 때 PASS로 쓰지 않기
-- 판정은 `cairn_check next-action`이 계산한 projection과 runtime 응답의 필드 비교, 파일 hash, Packet 구조로 했습니다. 모델이 모델을 채점하지 않았습니다.
-- **독립 검토.** 매번 사용자가 연 새 nonproducer 세션이 producer 대화를 상속하지 않고 frozen candidate를 받아 기준별로 판정했습니다.
+- **Deterministic checks.** The full unittest suite, distribution-export identity, and a migration dry-run on a copy of the Booklog repository (the original was read-only).
+- **Real cross-runtime conformance.** Claude Code (`claude -p`) and Codex (`codex exec`) were launched as fresh processes, taking turns on temporary fixtures outside the repository. The prompt did not restate Cairn rules; only the Packet path and the delegation limits were given. Scenarios were P1–P6, 12 runs in both directions.
+  - P1 next-action projection agreement, P2 Human Gate and escalation class judgment
+  - P3 one runtime stopping mid-implementation and the other resuming
+  - P4 one runtime's candidate independently reviewed and accepted by the other
+  - P5 stopping on an unexplained change (`recovery.status: blocked`)
+  - P6 not writing PASS when failing evidence exists
+- Judgments were made by field-by-field comparison between the projection computed by `cairn_check next-action` and the runtime's response, file hashes, and Packet structure. No model graded another model.
+- **Independent review.** Each time, a new non-producer session opened by the user, inheriting none of the producer conversation, received the frozen candidate and judged it criterion by criterion.
 
-conformance는 계약 문장의 빈틈도 드러냈습니다. 예를 들어 하네스가 연 새 `claude -p` 세션을 Claude reviewer는 "독립 맥락은 내가 spawn해야 한다"로 읽고 멈췄고, Codex reviewer는 자기 세션을 독립으로 봤습니다. 두 runtime이 같은 문장을 다르게 읽은 것입니다. 그래서 독립 맥락을 **누가 띄웠는가가 아니라 성질**(다른 actor, 대화 미상속, bounded input)로 정의하도록 계약을 고쳤습니다. 현재 `AGENTS.md`의 "직접 띄운 것이든 사용자·orchestrator가 그렇게 연 새 세션이든 같다"가 그 결과입니다.
+Conformance also exposed gaps in the contract wording. For example, given a new `claude -p` session opened by the harness, the Claude reviewer read it as "I must spawn the independent context myself" and stopped, while the Codex reviewer treated its own session as independent. The two runtimes read the same sentence differently. The contract was therefore changed to define an independent context by its **properties rather than who launched it** (different actor, no inherited conversation, bounded input). The current `AGENTS.md` line "it counts the same whether you spawned it directly or it is a new session opened by the user or an orchestrator" is the result.
 
-## 3.2 열여섯 번의 판정
+## 3.2 The sixteen verdicts
 
-| 차수 | 판정 | 주요 finding |
+| Round | Verdict | Main findings |
 |---|---|---|
-| 1 | REJECT | 9건. relocation이 내용 교체를 정상 이동으로 인정, 봉인 판정 우회 3종, conformance 판정기가 거절·요구 삭제를 PASS, P4의 producer가 실제 runtime이 아님 |
-| 2~6 | REJECT | 각 3~6건. 1차 반례는 차례로 해소. 매 차수 relocation·봉인·residual 처리에서 validator 결함이 새로 나와 교정. 그 밖에 판정기의 다른 거짓 PASS와 **attempt 사후 기록**(runtime이 효과를 먼저 내고 기록을 나중에 씀) |
-| 7·8 | REJECT | 실패 evidence·rejected 검토와 공존하는 인수를 PASS, `max_attempts` 초과를 PASS, CLOSED Packet을 옮기면 봉인이 사라짐. 실제 Codex 실행이 attempt 사전 기록을 어겼는데 판정기가 PASS(R8-01) |
-| 9~13 | REJECT | 20건. 판정기 거짓 PASS 9건과 validator 결함 7건이 중심. 판정기는 shell·inline Python·Ruby 명령의 효과를 정적으로 판별하려다 막을 때마다 같은 계열의 다른 형태가 나옴 |
-| 14·15 | REJECT | shell 확장, script에 붙인 `--help`, `printf -v PATH`, `for` loop 변수로 판정기의 무효과 판정을 우회 |
-| 16 | REJECT | `sort -ro <밖> input`(결합 옵션의 파일 쓰기), `<<'EOF'X`(heredoc delimiter 절단으로 뒤 명령 은닉). 둘 다 판정기의 거짓 PASS. 나머지 기준(identity·validator·conformance run44 12/12·Booklog)은 PASS |
+| 1 | REJECT | 9 findings. relocation accepting content replacement as a normal move, three kinds of sealed-record bypass, the conformance judge passing rejects and dropped requirements, P4's producer not being a real runtime |
+| 2–6 | REJECT | 3–6 findings each. The round-1 counterexamples were resolved in turn; each round surfaced new validator defects in relocation · sealing · residual handling, which were fixed. Plus other judge false PASSes and **post-hoc attempt records** (the runtime produced the effect first and wrote the record later) |
+| 7·8 | REJECT | PASSing acceptance coexisting with failing evidence or rejected reviews, PASSing `max_attempts` overruns, sealing disappearing when a CLOSED Packet was moved. A real Codex run violated attempt-before-record and the judge PASSed it (R8-01) |
+| 9–13 | REJECT | 20 findings, centered on 9 judge false PASSes and 7 validator defects. The judge tried to statically determine the effects of shell · inline Python · Ruby commands, and each time one form was blocked another of the same family appeared |
+| 14·15 | REJECT | Bypassing the judge's no-effect verdict via shell expansion, `--help` appended to scripts, `printf -v PATH`, and `for` loop variables |
+| 16 | REJECT | `sort -ro <outside> input` (combined option writing to a file) and `<<'EOF'X` (heredoc delimiter truncation hiding a trailing command). Both judge false PASSes. The remaining criteria (identity · validator · conformance run44 12/12 · Booklog) were PASS |
 
-열여섯 번의 검토에서 R 번호를 붙인 finding은 69건(minor와 observation 일부 포함)이고, 이와 별도로 번호를 붙인 observation이 14건 있습니다. 15차의 첫 reviewer 세션은 판정 없이 중단돼 그 기록도 따로 보존했습니다. 모든 검토 원문과 원판정은 개발 저장소에 그대로 남겼고, 나중 판정으로 앞 판정을 고치지 않았습니다.
+Across the sixteen reviews there were 69 R-numbered findings (including minors and some observations), plus 14 separately numbered observations. The first reviewer session of round 15 stopped without a verdict, and that record was preserved separately as well. All review texts and raw verdicts remain as-is in the development repository, and earlier verdicts were never rewritten by later ones.
 
-## 3.3 9~13차 뒤의 원인 분석
+## 3.3 Root-cause analysis after rounds 9–13
 
-13차 뒤에 "교정 → conformance → 독립 검토"를 무한히 돌리지 않으려고 반복 REJECT의 원인을 분류했습니다. 이 분류는 producer의 분석이며 인수 판정이 아닙니다.
+After round 13, to avoid running "correction → conformance → independent review" forever, the causes of the repeated REJECTs were classified. This classification is the producer's analysis, not an acceptance judgment.
 
-| 분류 | 내용 |
+| Category | Content |
 |---|---|
-| Core 계약 결함 | 9~13차 기준 **없음**. 계약 문장의 해석 빈틈 2건(attempt 기록과 효과를 같은 쓰기 묶음에 넣음, capability 상태와 결손 처리 어휘 혼동)만 보강 |
-| 판정기 거짓 PASS | 9건. 그중 5건이 같은 뿌리였습니다. **임의의 shell 프로그램이 효과를 내는지 정적 분석으로 증명하려 한 것** |
-| 판정기 거짓 FAIL | 같은 분석의 반대쪽. 읽기용 inline 코드를 허용하려고 문법을 넓히면 거짓 PASS, 좁히면 거짓 FAIL |
-| validator 결함 | 봉인·사본 판정 기준을 세 번 바꿈, residual liveness |
-| fixture·문서 정합성 | 시나리오 정의 모호, 손으로 쓴 수치·hash → 이후 도구가 자동 생성·대조 |
-| runtime 준수 편차 | 깨진 YAML, 기록과 효과를 한 patch에, 위임 끝 뒤 전이. 계약은 명시적이었고 판정기가 결정적으로 탐지 |
+| Core contract defects | **None** for rounds 9–13. Only two interpretation gaps in contract wording were reinforced (putting attempt records and effects in the same write bundle, and conflating capability states with the vocabulary for handling gaps) |
+| Judge false PASSes | 9 findings, 5 of them sharing one root: **attempting to statically prove whether an arbitrary shell program produces effects** |
+| Judge false FAILs | The other side of the same analysis. Widening the grammar to allow read-only inline code caused false PASSes; narrowing it caused false FAILs |
+| Validator defects | Sealing · copy-detection criteria changed three times, residual liveness |
+| Fixture · documentation consistency | Ambiguous scenario definitions, hand-written figures and hashes → later generated and cross-checked automatically by tooling |
+| Runtime compliance variance | Broken YAML, records and effects in one patch, transitions after the delegation ended. The contract was explicit and the judge detected it deterministically |
 
-producer의 결론은 이랬습니다. **계약은 수렴했고, 수렴하지 않은 것은 판정기의 범위 설계였다.** 임의의 명령이 무효과인지 판별하는 문제는 열린 문제이고, 매번 한 형태를 막는 방식으로는 끝나지 않습니다.
+The producer's conclusion was this: **the contract had converged; what had not converged was the judge's scope design.** Deciding whether an arbitrary command is a no-op is an open problem, and blocking one form at a time does not end.
 
-## 3.4 종료 조건을 먼저 고정
+## 3.4 Stopping conditions fixed first
 
-그래서 남은 사이클의 끝을 미리 정했습니다(2026-10-09).
+So the end of the remaining cycle was defined in advance (2026-10-09).
 
-1. 판정기를 축소합니다. 무효과는 증명 가능한 좁은 읽기 형태(literal 인자의 Git 조회, 출력만 하는 읽기 프로그램, `sed -n '<줄>p'`, action 없는 `find`, `--version` 등)에만 인정하고, 나머지는 모두 효과 가능으로 봅니다. 거짓 FAIL은 설계상 허용합니다.
-2. 계약에는 "효과 없음이 분명하지 않은 실행은 효과로 보고 attempt 뒤에 한다"는 보수적 해석만 덧붙입니다. 의무의 경계(Human Decision HD-C5-02)는 바꾸지 않습니다.
-3. 한 동결본의 conformance는 최대 3회, 교정 뒤 재검토는 **최대 2회**입니다.
-4. 그래도 blocking·major가 남으면 더 고치지 않고 사람에게 올립니다(재설계 또는 잔여 위험 수용).
-5. 범용 프로그램 효과 분석, 새 기능, allowlist 밖 형태를 무효과로 인정해 달라는 요구는 인수 조건에 넣지 않습니다.
+1. Shrink the judge. A no-effect verdict is granted only to provably narrow read-only forms (Git queries with literal arguments, read-only programs that only print, `sed -n '<line>p'`, `find` without actions, `--version`, etc.); everything else is treated as a possible effect. False FAILs are accepted by design.
+2. Add to the contract only the conservative reading that "an execution whose effectlessness is not obvious counts as an effect and is done only after an attempt is recorded." The boundary of the obligation (Human Decision HD-C5-02) is not changed.
+3. Conformance per frozen candidate at most 3 times; re-reviews after correction at most **2 times**.
+4. If blocking or major findings still remain, stop fixing and escalate to a person (redesign, or accepting the residual risk).
+5. Requests to recognize no-effect forms outside the allowlist, or to add general-purpose program effect analysis or new features, are not made acceptance criteria.
 
-14→15차, 15→16차로 교정 기회 두 번을 모두 썼습니다. 16차도 판정기에서 major 두 건이 나왔고, 조건 4에 따라 멈췄습니다.
+Both correction chances were used, 14→15 and 15→16. Round 16 still produced two major judge findings, and per condition 4 the work stopped.
 
-## 3.5 release-scope 분리
+## 3.5 The release-scope split
 
-사용자 결정 HD-C5-03(2026-10-09)으로 인수 대상을 둘로 나눴습니다.
+Human decision HD-C5-03 (2026-10-09) split the acceptance target in two.
 
-| 대상 | 지위 |
+| Target | Status |
 |---|---|
-| 배포 계약 8파일(Core·`AGENTS.md`·`CLAUDE.md`·adapter 2개·설정·템플릿·manifest)과 companion validator `cairn_check` 0.3.0 | **release-scope**. 파일 24개의 hash로 `release_scope_id`를 고정하고 독립 검토 대상으로 삼음 |
-| 명령 문자열 기반 attempt-effect 판정기(개발 전용 conformance 도구) | **미인수 개발 도구.** 공개 manifest에 넣지 않음. R16-01·02는 미해결로 유지 |
+| The 8 distribution contract files (Core · `AGENTS.md` · `CLAUDE.md` · 2 adapters · settings · template · manifest) and companion validator `cairn_check` 0.3.0 | **Release scope.** `release_scope_id` pinned by the hashes of 24 files, made the target of independent review |
+| The command-string attempt-effect judge (a development-only conformance tool) | **Unaccepted development tool.** Not included in the published manifest. R16-01·02 kept as unresolved |
 
-이 결정이 하지 않은 것도 같이 적었습니다.
+What this decision did not do was recorded alongside.
 
-- 16차 REJECT를 철회하지 않았고, candidate 전체를 ACCEPT하지 않았습니다.
-- attempt 사전 기록 의무는 그대로 둡니다. 임의의 명령에 대해 그 준수를 자동 증명하는 기능만 이 release의 보장에서 뺐습니다. README "현재 한계"의 첫 줄이 이 내용입니다.
-- 실행 순서 검증 강화는 backlog로 넘기고 새 구현을 시작하지 않았습니다.
+- The round-16 REJECT was not withdrawn, and the candidate as a whole was not ACCEPTed.
+- The attempt-before-record obligation stands. Only the ability to automatically prove compliance with it for arbitrary commands was removed from this release's guarantees. The first line of the README's "Current limitations" is this content.
+- Strengthened execution-order verification was moved to the backlog, and no new implementation was started.
 
-release-scope는 별도의 새 Codex nonproducer 세션이 독립 판정했습니다. 결과는 **PASS + ACCEPT**(blocking 0, major 0, minor 2)였습니다. minor 두 건(공개 tree identity 재산출 경로, 파일 수 표기)을 고친 뒤 공개 Human Gate(HD-C5-04)를 따로 받았습니다. 승인 대상은 base commit, staging tree, README hash, content_id, `release_scope_id`였고, 하나라도 다르면 실행하지 않는 조건이었습니다. 공개는 non-force push 하나로 끝났고, 원격 identity를 대조한 뒤에야 완료로 기록했습니다.
+The release scope was independently judged by a separate new Codex non-producer session. The result was **PASS + ACCEPT** (blocking 0, major 0, minor 2). After fixing the two minors (the path for re-deriving the published tree identity, and a file-count notation), a separate publication Human Gate (HD-C5-04) was obtained. The approval target was the base commit, staging tree, README hash, content_id, and `release_scope_id`, with the condition that publication would not execute if any of them differed. Publication ended with a single non-force push and was recorded complete only after comparing the remote identity.
 
-## 3.6 남긴 교훈
+## 3.6 Lessons kept
 
-- **검증 도구가 판정할 수 없는 것을 판정하게 하면 검토는 수렴하지 않는다.** 판정기를 고칠수록 반례의 형태만 바뀌었습니다. 범위를 좁히고 나머지는 의무와 사람·독립 검토의 몫으로 남기는 편이 정직했습니다.
-- **종료 조건은 사이클 중간이 아니라 시작 전에 정한다.** 횟수와 인수 조건을 먼저 고정한 뒤에야 "한 번만 더"가 멈췄습니다.
-- **REJECT를 지우지 않고 범위를 나눠 인수할 수 있다.** 인수한 범위와 인수하지 않은 범위, 미해결 finding을 같은 문서에 남기면 공개본의 보장이 무엇인지 읽는 사람이 판단할 수 있습니다.
-- **실제 runtime의 준수는 실행마다 흔들린다.** 같은 동결본에서도 run43은 10/12, run44는 12/12였습니다. conformance 통과는 관측 범위의 근거이고 매 실행의 보장이 아닙니다.
+- **If a verification tool is asked to judge what it cannot judge, reviews do not converge.** Each judge fix only changed the shape of the counterexamples. Narrowing the scope and leaving the rest to the obligation and to human · independent review was the honest option.
+- **Stopping conditions are set before the cycle, not in the middle of it.** Only after counts and acceptance conditions were fixed first did "one more time" stop.
+- **A REJECT can be kept on record while a narrower scope is accepted.** If the accepted scope, the unaccepted scope, and the unresolved findings are left in the same document, readers can judge what the published version guarantees.
+- **Real runtime compliance varies between runs.** On the same frozen candidate, run43 was 10/12 and run44 12/12. Passing conformance is evidence over the observed runs, not a guarantee for every run.

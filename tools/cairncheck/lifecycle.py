@@ -1,7 +1,7 @@
-"""artifact_lifecycle의 결정적 계산: layout, 구조적 Packet view, 봉인(sealed) 집합, class.
+"""Deterministic computation of artifact_lifecycle: layout, structural Packet view, sealed set, and class.
 
-이 모듈은 Packet schema를 소급하지 않는다. 다른 snapshot의 Packet도 state·scope·artifacts·delivery·
-evidence_manifest 구조만 읽는다(core.yaml project_health.legacy).
+This module does not retro-apply the Packet schema. Packets of other snapshots are also read only for
+their state, scope, artifacts, delivery, and evidence_manifest structure (core.yaml project_health.legacy).
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def norm_path(path: str) -> str:
 
 
 def covers(outer: str, inner: str) -> bool:
-    """outer가 inner와 같거나 inner의 상위 디렉터리다."""
+    """outer equals inner or is a parent directory of inner."""
     outer, inner = norm_path(outer), norm_path(inner)
     return inner == outer or inner.startswith(outer + "/")
 
@@ -60,14 +60,14 @@ def load_layout(project: Project) -> Layout:
 
 @dataclass
 class PacketView:
-    """snapshot과 무관한 구조적 Packet view."""
+    """A structural Packet view independent of snapshot."""
     path: str
     id: str | None
     data: dict | None
     error: str | None
     contract: dict | None = None
     size: int = 0
-    copy: bool = False  # evidence 위치 안의 Packet 사본(freeze copy). live Packet이 아니다
+    copy: bool = False  # a Packet copy inside an evidence location (freeze copy). Not a live Packet
 
     @property
     def state(self) -> str | None:
@@ -79,7 +79,7 @@ class PacketView:
 
     @property
     def finished_not_closed(self) -> bool:
-        """close 노드에서 ACCEPTED로 남은 이전 관행의 종료 Task(이전 snapshot이거나 receipt가 있음). 활성으로 보지 않는다."""
+        """A finished Task of the older convention left at ACCEPTED at the close node (an earlier snapshot or with a receipt). Not treated as active."""
         data = self.data or {}
         return (self.state == "ACCEPTED" and (data.get("workflow") or {}).get("node") == "close"
                 and (bool((data.get("delivery") or {}).get("receipt")) or not self.is_v3))
@@ -119,7 +119,7 @@ class PacketView:
         return value if isinstance(value, dict) else None
 
     def evidence_paths(self) -> dict[str, list[str]]:
-        """tier → 경로 목록. v3 evidence_manifest가 없으면 이전 Packet 규칙(kind evidence를 authoritative)으로 계산."""
+        """tier → list of paths. Without a v3 evidence_manifest, computed with the legacy Packet rule (kind evidence is authoritative)."""
         tiers: dict[str, list[str]] = {"authoritative": [], "supporting": [], "raw": [], "root": []}
         manifest = self.manifest()
         em = self.evidence_manifest()
@@ -159,8 +159,8 @@ def load_packets(project: Project) -> list[PacketView]:
 
 
 def copy_places(project: Project, views: list[PacketView]) -> tuple[list[str], list[str]]:
-    """Task YAML 사본을 둘 수 있는 위치. (Packet이 evidence로 선언한 경로, layout.evidence_root·layout.sealed).
-    task_root 자체나 그 상위를 덮는 위치는 쓰지 않는다(10차 검토 R10-03)."""
+    """Places where a Task YAML copy may live. (Paths a Packet declared as evidence, layout.evidence_root and layout.sealed).
+    Locations covering task_root itself or its ancestors are not used (10th review R10-03)."""
     layout = load_layout(project)
     task_root = norm_path(project.task_root)
     declared: list[str] = []
@@ -177,20 +177,20 @@ def copy_places(project: Project, views: list[PacketView]) -> tuple[list[str], l
 
 def is_copy(path: str, pid: str | None, task_root: str, declared: list[str], configured: list[str],
             live_ids: set[str]) -> bool:
-    """사본 판정. evidence 위치(Packet의 evidence 선언·layout.evidence_root·layout.sealed) 안이어야 한다. task_root 밖이면
-    사본이고, task_root 안에서는 같은 id의 live Packet이 그 위치들 밖에 있을 때만 사본이다. 봉인·evidence 선언이 실제
-    Packet을 사본으로 바꾸지 못한다(11차 검토 R11-02, 12차 검토 R12-02)."""
+    """Copy determination. The path must be inside an evidence location (the Packet's evidence declarations, layout.evidence_root, layout.sealed).
+    Outside task_root it is a copy; inside task_root it is a copy only when the live Packet with the same id lies outside those locations.
+    Sealed or evidence declarations cannot turn a real Packet into a copy (11th review R11-02, 12th review R12-02)."""
     path = norm_path(path)
     if not any(covers(place, path) and place != path for place in declared + configured):
         return False
     if not covers(task_root, path):
         return True
-    # task_root 안에서는 어떤 선언(다른 Task의 evidence 선언 포함)도 그것만으로 사본을 만들지 못한다(12차 검토 R12-02)
+    # Inside task_root, no declaration (including another Task's evidence declaration) alone can make a copy (12th review R12-02)
     return pid is not None and pid in live_ids
 
 
 def mark_copies(project: Project, views: list[PacketView]) -> None:
-    """evidence 위치 안의 task YAML은 사본이다(is_copy)."""
+    """A task YAML inside an evidence location is a copy (is_copy)."""
     declared, configured = copy_places(project, views)
     task_root = norm_path(project.task_root)
     live_ids = {v.id for v in views if v.data is not None and v.id
@@ -201,7 +201,7 @@ def mark_copies(project: Project, views: list[PacketView]) -> None:
 
 
 def sealed_paths(project: Project, packets: list[PacketView], layout: Layout) -> dict[str, str]:
-    """봉인 경로 → 근거(소유 Task 또는 layout). 소유 Task가 CLOSED인 Packet과 그 evidence."""
+    """Sealed paths → justification (owning Task or layout). Packets whose owning Task is CLOSED, and their evidence."""
     sealed: dict[str, str] = {}
     for path in layout["sealed"] or []:
         sealed[norm_path(path)] = "layout.sealed"
@@ -214,7 +214,7 @@ def sealed_paths(project: Project, packets: list[PacketView], layout: Layout) ->
         own = [p for p in tiers["root"]]
         for tier, paths in tiers.items():
             for path in paths:
-                # 봉인은 evidence 위치 안에서만 추론한다. 제품 파일을 evidence로 적은 기록이 제품을 봉인하지 않는다.
+                # Sealing is inferred only inside evidence locations. A record citing a product file as evidence does not seal the product.
                 if any(covers(place, path) for place in places + own):
                     sealed.setdefault(norm_path(path), f"{view.id} evidence({tier})")
     return sealed
@@ -228,7 +228,7 @@ def sealed_owner(sealed: dict[str, str], path: str) -> str | None:
 
 
 def classify(path: str, layout: Layout, packets: list[PacketView], task_root: str) -> str:
-    """경로의 artifact class(저장하지 않고 계산). 선언이 없으면 not_classified."""
+    """Artifact class of a path (computed, not stored). Without a declaration, not_classified."""
     for view in packets:
         tiers = view.evidence_paths()
         if any(covers(p, path) for p in tiers["raw"]):
@@ -262,18 +262,18 @@ def git_rev_tokens(revision: Any) -> list[str]:
 
 
 def residual_closure(refs: set[str], terminal: set[str], successors: dict[str, set[str]]) -> tuple[set[str], set[str]]:
-    """(닫힌 residual, 순환에 묶인 residual). 2차 검토 R2-03.
+    """(Closed residuals, residuals caught in cycles). 2nd review R2-03.
 
-    successors[r]: r을 이어받은 residual(transferred·superseded의 to, inherited_from으로 이어받은 자식).
-    r은 resolved·accepted 처분이 있거나(terminal), successor 경로가 순환 없이 다른 residual에 도달하면 닫힌다.
-    모든 successor 경로가 순환으로 돌아오면 아무도 위험을 들고 있지 않으므로 r은 open이며 순환으로 보고한다.
+    successors[r]: residuals that inherited from r (the to of transferred or superseded, children inherited via inherited_from).
+    r is closed when it has a resolved or accepted disposition (terminal), or some successor path reaches another residual without a cycle.
+    If every successor path loops back in a cycle, no one carries the risk, so r is open and reported as cyclic.
     """
     closed: set[str] = set(terminal)
     cyclic: set[str] = set()
     for start in refs:
         if start in terminal or not successors.get(start):
             continue
-        # start에서 출발해 start로 돌아오지 않고 도달 가능한 노드가 있으면 위험을 이어받은 residual이 존재한다
+        # If a node reachable from start without returning to start exists, some residual inherited the risk
         seen, stack, escapes = {start}, list(successors[start]), False
         while stack:
             node = stack.pop()
@@ -293,7 +293,7 @@ def residual_closure(refs: set[str], terminal: set[str], successors: dict[str, s
 
 
 def _reaches(successors: dict[str, set[str]], node: str, target: str) -> set[str]:
-    """node에서 target에 도달하면 {node}, 아니면 빈 집합(순환 판정 보조)."""
+    """{node} if node can reach target, otherwise an empty set (cycle determination helper)."""
     seen, stack = set(), [node]
     while stack:
         cur = stack.pop()
